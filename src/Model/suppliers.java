@@ -39,6 +39,20 @@ public class suppliers extends model {
         return supplierList;
     }
 
+    public List<SupplierInterface> get(String nama) throws SQLException {
+        List<SupplierInterface> supplierList = new ArrayList<>();
+        String kw = this.esc("%" + nama.trim() + "%");
+        ResultSet res = this.select().where("dihapus = 0")
+                .where(" AND nama LIKE " + kw)
+                .run();
+
+        while (res.next()) {
+            supplierList.add(this.mapping(res));
+        }
+
+        return supplierList;
+    }
+
     public SupplierInterface mapping(ResultSet res) throws SQLException {
         return new SupplierInterface(
                 res.getInt("id"),
@@ -49,12 +63,7 @@ public class suppliers extends model {
         );
     }
 
-    public int removeSupplier(Integer idSupplier) {
-        try {
-            return this.updateOnce("dihapus", "1").where("id = %d".formatted(idSupplier.toString())).execute();
-        } catch (SQLException ex) {
-            System.getLogger(suppliers.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
-        }
-        return 0;
+    public int removeSupplier(Integer idSupplier) throws SQLException {
+        return this.updateOnce("dihapus", "1").where("id = %d".formatted(idSupplier.toString())).execute();
     }
 }

@@ -11,11 +11,14 @@ import Model.interfaces.SupplierInterface;
 import Controller.SupplierControler;
 import Model.interfaces.productInterface;
 import Model.interfaces.categoriesInterface;
+import java.awt.event.ItemEvent;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JOptionPane;
+import utils.Dialog;
+import utils.Text;
 
 /**
  *
@@ -52,6 +55,8 @@ public class AddBarang extends javax.swing.JPanel {
     private List<SupplierInterface> prod = new ArrayList<>();
     private List<categoriesInterface> categories = new ArrayList<>();
     private utils.Ean validEan = new utils.Ean();
+    private Dialog dialog = new Dialog();
+    private Text tx = new Text();
 
     private LocalDate toLocalDate(javax.swing.JSpinner spinner) {
         return ((java.util.Date) spinner.getValue())
@@ -70,10 +75,15 @@ public class AddBarang extends javax.swing.JPanel {
     private void renderCategories() {
         this.ComboBoxCategori.removeAllItems();
         this.loadCategories();
-        for (categoriesInterface items : this.categories) {
-            System.out.println("ID -> "+ items.id.toString());
-            this.ComboBoxCategori.addItem(items.name);
+        if (this.categories.size() > 0) {
+            for (categoriesInterface items : this.categories) {
+                System.out.println("ID -> " + items.id.toString());
+                this.ComboBoxCategori.addItem(items.name);
+            }
+        } else {
+            this.ComboBoxCategori.addItem("Kategori kosong");
         }
+        this.ComboBoxCategori.addItem("Tambah baru");
     }
 
     private void insertBarangToDatabase() {
@@ -98,9 +108,9 @@ public class AddBarang extends javax.swing.JPanel {
                     InputTextNama.getText(),
                     cid,
                     InputTextSatuan.getText(),
-                    InputTextHargaJual.getText(),
+                    this.tx.parseUangString(InputTextHargaJual.getText()),
                     sid,
-                    InputTextHargaBeli.getText(),
+                    this.tx.parseUangString(InputTextHargaBeli.getText()),
                     InputTextQTY.getText(),
                     toLocalDate(InputDateTanggalPesan),
                     toLocalDate(InputDateTanggalMasuk),
@@ -116,12 +126,17 @@ public class AddBarang extends javax.swing.JPanel {
         this.ComboBoxSupplier.removeAllItems();
         try {
             this.prod = this.supplierController.getAll();
-            for (SupplierInterface prod : this.prod) {
-                this.ComboBoxSupplier.addItem(prod.nama);
+            if (this.prod.size() > 0) {
+                for (SupplierInterface prod : this.prod) {
+                    this.ComboBoxSupplier.addItem(prod.nama);
+                }
+            }else{
+                this.ComboBoxSupplier.addItem("Supplier kosong");
             }
         } catch (SQLException ex) {
             System.getLogger(AddBarang.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
         }
+        this.ComboBoxSupplier.addItem("Tambah Supplyer");
     }
 
     /**
@@ -270,6 +285,12 @@ public class AddBarang extends javax.swing.JPanel {
         jLabel5.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
         jLabel5.setText("Harga Beli");
 
+        InputTextHargaBeli.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                InputTextHargaBeliKeyReleased(evt);
+            }
+        });
+
         javax.swing.GroupLayout jPanel3Layout = new javax.swing.GroupLayout(jPanel3);
         jPanel3.setLayout(jPanel3Layout);
         jPanel3Layout.setHorizontalGroup(
@@ -291,6 +312,12 @@ public class AddBarang extends javax.swing.JPanel {
 
         jLabel6.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
         jLabel6.setText("Harga Jual");
+
+        InputTextHargaJual.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                InputTextHargaJualKeyReleased(evt);
+            }
+        });
 
         javax.swing.GroupLayout jPanel4Layout = new javax.swing.GroupLayout(jPanel4);
         jPanel4.setLayout(jPanel4Layout);
@@ -415,7 +442,7 @@ public class AddBarang extends javax.swing.JPanel {
             .addGroup(jPanel9Layout.createSequentialGroup()
                 .addComponent(jLabel11)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(InputDateTanggalKadaluarsa, javax.swing.GroupLayout.DEFAULT_SIZE, 271, Short.MAX_VALUE)
+                .addComponent(InputDateTanggalKadaluarsa, javax.swing.GroupLayout.DEFAULT_SIZE, 185, Short.MAX_VALUE)
                 .addContainerGap())
         );
         jPanel9Layout.setVerticalGroup(
@@ -432,6 +459,7 @@ public class AddBarang extends javax.swing.JPanel {
 
         ComboBoxSupplier.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
         ComboBoxSupplier.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        ComboBoxSupplier.addItemListener(this::ComboBoxSupplierItemStateChanged);
 
         javax.swing.GroupLayout jPanel10Layout = new javax.swing.GroupLayout(jPanel10);
         jPanel10.setLayout(jPanel10Layout);
@@ -464,6 +492,7 @@ public class AddBarang extends javax.swing.JPanel {
         jLabel13.setText("Categori");
 
         ComboBoxCategori.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        ComboBoxCategori.addItemListener(this::ComboBoxCategoriItemStateChanged);
 
         javax.swing.GroupLayout jPanel11Layout = new javax.swing.GroupLayout(jPanel11);
         jPanel11.setLayout(jPanel11Layout);
@@ -560,6 +589,48 @@ public class AddBarang extends javax.swing.JPanel {
     private void InputTextNomorActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_InputTextNomorActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_InputTextNomorActionPerformed
+
+    private void ComboBoxCategoriItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_ComboBoxCategoriItemStateChanged
+        if (ItemEvent.SELECTED == evt.getStateChange()) {
+            int maxCombobox = this.ComboBoxCategori.getItemCount() - 1;
+            int selectedIdexItems = this.ComboBoxCategori.getSelectedIndex();
+
+            System.out.println("MAX ->" + maxCombobox);
+            System.out.println("now ->" + selectedIdexItems);
+            if (maxCombobox > 0 && maxCombobox == selectedIdexItems && this.categories != null) {
+                AddCategories addCategories = new AddCategories();
+                this.dialog.show(this, "Tambah kategori", addCategories, true);
+                this.renderCategories();
+                this.ComboBoxCategori.setSelectedIndex(this.ComboBoxCategori.getItemCount() - 2);
+            }
+        }
+    }//GEN-LAST:event_ComboBoxCategoriItemStateChanged
+
+    private void InputTextHargaBeliKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_InputTextHargaBeliKeyReleased
+        String num = this.InputTextHargaBeli.getText();
+        this.InputTextHargaBeli.setText(tx.formatUang(tx.parseUangLong(num)));
+    }//GEN-LAST:event_InputTextHargaBeliKeyReleased
+
+    private void InputTextHargaJualKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_InputTextHargaJualKeyReleased
+        String num = this.InputTextHargaJual.getText();
+        this.InputTextHargaJual.setText(tx.formatUang(tx.parseUangLong(num)));
+    }//GEN-LAST:event_InputTextHargaJualKeyReleased
+
+    private void ComboBoxSupplierItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_ComboBoxSupplierItemStateChanged
+        if (ItemEvent.SELECTED == evt.getStateChange()) {
+            int maxSupplier = this.ComboBoxSupplier.getItemCount() - 1;
+            int selectedIdexItems = this.ComboBoxSupplier.getSelectedIndex();
+
+            System.out.println("MAX ->" + maxSupplier);
+            System.out.println("now ->" + selectedIdexItems);
+            if (maxSupplier > 0 &&maxSupplier == selectedIdexItems && this.prod != null) {
+                ModalAddOrEditSupplier addSupplyer = new ModalAddOrEditSupplier();
+                this.dialog.show(this, "Tambah supplier", addSupplyer, true);
+                this.renderSupplier();
+                this.ComboBoxSupplier.setSelectedIndex(this.ComboBoxSupplier.getItemCount() - 2);
+            }
+        }
+    }//GEN-LAST:event_ComboBoxSupplierItemStateChanged
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

@@ -2,6 +2,7 @@ package Model;
 
 import Model.interfaces.categoriesInterface;
 import Model.interfaces.productInterface;
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,17 +41,25 @@ public class products extends model {
         return this.setQuery(sql).execute();
     }
 
-    public List<productInterface> getAll() throws SQLException {
+    public List<productInterface> getAll(String NumberOrName, Integer idKategori) throws SQLException {
         List<productInterface> product = new ArrayList<>();
 
-        ResultSet res = this.select(
+        this.select(
                 "products.id", "products.nomor", "products.nama", "c.nama as categories", "products.category_id", "s.nama as supplier", "products.supplier_id", "products.satuan", "products.harga_beli",
                 "products.harga_jual", "products.stok", "products.terakhir_disuplai", "products.dihapus"
         )
                 .leftJoin("categories c", "c.id = products.category_id")
                 .leftJoin("suppliers s", "s.id = products.supplier_id")
-                .where("products.dihapus = 0")
-                .run();
+                .where("products.dihapus = 0");
+        if (NumberOrName != null && !NumberOrName.isBlank()) {
+            String kw = this.esc("%" + NumberOrName.trim() + "%");
+            this.where(" AND (products.nomor LIKE " + kw + " OR products.nama LIKE " + kw + ")");
+        }
+        if (idKategori != null) {
+            this.where(" AND nomor = " + this.esc(idKategori.toString()));
+        }
+
+        ResultSet res = this.run();
 
         while (res.next()) {
             product.add(this.mapping(res));
@@ -83,12 +92,39 @@ public class products extends model {
         }
     }
 
-    public void tambahStok(int productId, int stokLama, int qtyTambah, java.time.LocalDate tanggalMasuk) throws SQLException {
+    public List<productInterface> getProdukByNumberOrCategoris(String Number, Integer idKategori) throws SQLException {
+        List<productInterface> product = new ArrayList<>();
+
+        this.select(
+                "products.id", "products.nomor", "products.nama", "c.nama as categories", "products.category_id", "s.nama as supplier", "products.supplier_id", "products.satuan", "products.harga_beli",
+                "products.harga_jual", "products.stok", "products.terakhir_disuplai", "products.dihapus"
+        )
+                .leftJoin("categories c", "c.id = products.category_id")
+                .leftJoin("suppliers s", "s.id = products.supplier_id")
+                .where("products.dihapus = 0");
+        if (Number != null) {
+            this.where(" AND nomor = " + this.esc(Number));
+        }
+        if (idKategori != null) {
+            this.where(" AND nomor = " + this.esc(idKategori.toString()));
+        }
+
+        ResultSet res = this.run();
+        while (res.next()) {
+            product.add(this.mapping(res));
+        }
+
+        return product;
+    }
+
+    public void tambahStok(int productId, int stokLama, int qtyTambah, java.time.LocalDate tanggalMasuk, BigDecimal hargaBeli) throws SQLException {
         this.updateOnce("stok", String.valueOf(stokLama + qtyTambah))
                 .where("id = " + productId).execute();
 
         this.updateOnce("terakhir_disuplai", tanggalMasuk.toString())
                 .where("id = " + productId).execute();
+
+        this.updateOnce("harga_beli", hargaBeli.toString());
     }
 
     public productInterface mapping(ResultSet res) throws SQLException {

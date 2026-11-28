@@ -907,8 +907,6 @@ public class Transaksi extends javax.swing.JFrame {
 
         jPanel7.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0), 2));
 
-        kodeBarang.setText("Nomor...");
-
         jLabel21.setText("Kode barang (space untuk mencari)");
 
         javax.swing.GroupLayout jPanel8Layout = new javax.swing.GroupLayout(jPanel8);

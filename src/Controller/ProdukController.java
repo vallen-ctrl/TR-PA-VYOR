@@ -14,6 +14,7 @@ import Model.product_batches;
 import Model.interfaces.product_batchInterface;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.InputMismatchException;
 
 /**
  *
@@ -26,7 +27,25 @@ public class ProdukController {
     private product_batches batch = new product_batches();
 
     public List<productInterface> get() throws SQLException {
-        return prod.getAll();
+        return prod.getAll(null, null);
+    }
+    
+    public List<productInterface> getByNumberAndIdKategori(String number, Integer idKategori) throws SQLException {
+        return prod.getAll(number, idKategori);
+    }
+
+    public int updateProduk(String produkIdTemp, productInterface produk) throws SQLException {
+        String[] colums = {"nomor", "nama", "category_id", "harga_jual"};
+        String[] values = {String.valueOf(produk.nomor), produk.nama, String.valueOf(produk.category_id), produk.harga_jual.toString()};
+ 
+        return this.prod.update(colums, values)
+                .where("nomor = "+ this.prod.esc(produkIdTemp))
+                .execute();
+    }
+
+    public int HapusProduk(String nomorProduk) throws SQLException {
+        productInterface produk = prod.getProductByNumber(nomorProduk);
+        return this.prod.remove(produk.id);
     }
 
     public int AddProduct(productInterface insertProduk) throws SQLException {
@@ -36,11 +55,34 @@ public class ProdukController {
     public List<categoriesInterface> getCategories() throws SQLException {
         return this.kategori.get();
     }
-    
+
     public void main(String[] args) throws SQLException {
-        for(categoriesInterface c : this.getCategories()){
-            System.out.println("C -> " + c.id);
-        }
+        this.tambahStokProduk(
+                "567", // nomor
+                "Kopi Arabika 250g", // nama
+                1, // categoryId
+                "pcs", // satuan
+                "25000", // hargaJual
+                2, // supplierId
+                "18000", // hargaBeli
+                "10", // qtyText
+                LocalDate.now(), // tanggalPesan
+                LocalDate.now(), // tanggalMasuk
+                LocalDate.now().plusMonths(6) // tanggalKadaluarsa
+        );
+
+        System.out.println("Stok produk berhasil ditambahkan.");
+
+    }
+    
+    public void tambahBatch(String nomorBarang, product_batchInterface batch) throws SQLException{
+        productInterface produk = prod.getProductByNumber(nomorBarang);
+        product_batchInterface dataBatch = new product_batchInterface(
+                    batch.supplier_id, produk.id, batch.harga_beli, batch.qty, batch.qty_sisa,
+                    batch.tanggal_pemesanan, batch.tanggal_masuk, batch.tanggal_kadaluarsa
+            );
+        this.batch.addbatch(dataBatch);
+        this.prod.tambahStok(produk.id, batch.qty_sisa, batch.qty, batch.tanggal_kadaluarsa, batch.harga_beli);
     }
 
     public void tambahStokProduk(String nomor, String nama, Integer categoryId, String satuan,
@@ -62,16 +104,20 @@ public class ProdukController {
             );
             prod.add(baru);
             produk = prod.getProductByNumber(nomor); // ambil ulang untuk dapat id
+            System.out.println("id -> " + produk.id);
+
+            product_batchInterface dataBatch = new product_batchInterface(
+                    supplierId, produk.id, hargaBeliBD, qty, qty,
+                    tanggalPesan, tanggalMasuk, tanggalKadaluarsa
+            );
+
+            this.batch.addbatch(dataBatch);
+
+            // Update stok: stok sekarang + qtproduct_batchInterfacey, dan tanggal terakhir disuplai
+            prod.tambahStok(produk.id, produk.stok, qty, tanggalMasuk, hargaBeliBD);
+        }else{
+            throw new InputMismatchException("Data produk sudah ada. harap input melalui melalui batch");
         }
 
-        // Insert batch (qty_sisa = qty karena batch baru)
-        product_batchInterface dataBatch = new product_batchInterface(
-                produk.id, supplierId, hargaBeliBD, qty, qty,
-                tanggalPesan, tanggalMasuk, tanggalKadaluarsa
-        );
-        this.batch.addbatch(dataBatch);
-
-        // Update stok: stok sekarang + qty, dan tanggal terakhir disuplai
-        prod.tambahStok(produk.id, produk.stok, qty, tanggalMasuk);
     }
 }
