@@ -13,10 +13,16 @@ import Controller.ProdukController;
 import Model.interfaces.productInterface;
 import java.sql.SQLException;
 import Model.interfaces.categoriesInterface;
+import View.components.AddCategories;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.SwingUtilities;
 import javax.swing.event.TableModelListener;
+import utils.Dialog;
+import java.awt.event.ItemEvent;
+import javax.swing.KeyStroke;
 
 /**
  *
@@ -28,8 +34,11 @@ public class produk extends javax.swing.JFrame {
     private TimeNow TIME = new TimeNow();
     private DefaultTableModel model;
     private ProdukController produkController = new ProdukController();
-    
-    private void toDetailProduk(long id){
+    private Dialog dialog = new Dialog();
+    private List<categoriesInterface> categories = new ArrayList<>();
+    private List<productInterface> produk = new ArrayList<>();
+
+    private void toDetailProduk(long id) {
         detail_produk next = new detail_produk(String.valueOf(id));
         next.setSize(this.getSize());
         next.setLocation(this.getLocation());
@@ -60,32 +69,63 @@ public class produk extends javax.swing.JFrame {
         });
     }
 
-    private void renderTabel() {
-        this.model.setRowCount(0);
+    private void getAllProduk() {
         try {
-            for (productInterface prod : this.produkController.get()) {
-                this.model.addRow(
-                        new Object[]{prod.nomor, prod.nama, prod.String_categories,
-                            prod.stok, prod.satuan, prod.harga_jual,
-                            prod.String_supplier, }
-                );
-            }
+            this.produk = this.produkController.get();
         } catch (SQLException ex) {
             System.getLogger(produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
         }
     }
 
+    private void renderTabel() {
+        this.model.setRowCount(0);
+        int ditemukan = 0;
+        for (productInterface prod : this.produk) {
+            this.model.addRow(
+                    new Object[]{prod.nomor, prod.nama, prod.String_categories,
+                        prod.stok, prod.satuan, prod.harga_jual,
+                        prod.String_supplier, prod.terakhir_disuppli}
+            );
+            ditemukan++;
+        }
+        this.ChangeTextLabelDitemukan.setText(String.valueOf(ditemukan));
+    }
+
     private void renderCategory() {
         this.ComboBoxCategories.removeAllItems();
         try {
-            for (categoriesInterface items : this.produkController.getCategories()) {
-                
-                this.ComboBoxCategories.addItem(items.name);
+            this.categories = this.produkController.getCategories();
+            if (this.categories.size() > 0) {
+                this.ComboBoxCategories.addItem("Tampilkan Semua");
+                for (categoriesInterface items : this.categories) {
+                    this.ComboBoxCategories.addItem(items.name);
+                }
+            } else {
+                this.ComboBoxCategories.addItem("Items Kosong");
             }
         } catch (SQLException ex) {
             System.getLogger(produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
         }
+
         this.ComboBoxCategories.addItem("Tambah baru");
+    }
+
+    private void search() {
+        int selectedKategoris = this.ComboBoxCategories.getSelectedIndex();
+        Integer idKategori;
+        if (selectedKategoris == 0) {
+            idKategori = null;
+        } else {
+            idKategori = this.categories.get(selectedKategoris - 1).id;
+        }
+
+        try {
+            this.produk = this.produkController.getByNumberAndIdKategori(
+                    this.InputNomorAtauNamaBarang.getText().isBlank() ? null:this.InputNomorAtauNamaBarang.getText(), idKategori);
+            this.renderTabel();
+        } catch (SQLException ex) {
+            System.getLogger(produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
     }
 
     /**
@@ -96,6 +136,7 @@ public class produk extends javax.swing.JFrame {
         TIME.startTime(this.TextDateTimeNow, this.TextDayNow);
         this.setupShortcut();
         this.model = (DefaultTableModel) this.TabelProduk.getModel();
+        this.getAllProduk();
         this.renderTabel();
         this.renderCategory();
         this.setTableMouseListener();
@@ -118,14 +159,19 @@ public class produk extends javax.swing.JFrame {
     }
 
     private void setupShortcut() {
-        javax.swing.KeyStroke esc = javax.swing.KeyStroke.getKeyStroke(
+        KeyStroke esc = KeyStroke.getKeyStroke(
                 java.awt.event.KeyEvent.VK_ESCAPE, 0);
+        KeyStroke enter = KeyStroke.getKeyStroke(
+                java.awt.event.KeyEvent.VK_ENTER, 0);
 
         this.getRootPane().registerKeyboardAction(
                 e -> toTransaksi(),
                 esc,
                 javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
         );
+
+        this.getRootPane().registerKeyboardAction(
+                e -> this.search(), enter, javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     /**
@@ -144,7 +190,7 @@ public class produk extends javax.swing.JFrame {
         jPanel2 = new javax.swing.JPanel();
         jPanel3 = new javax.swing.JPanel();
         jLabel4 = new javax.swing.JLabel();
-        jTextField1 = new javax.swing.JTextField();
+        InputNomorAtauNamaBarang = new javax.swing.JTextField();
         jPanel4 = new javax.swing.JPanel();
         jLabel5 = new javax.swing.JLabel();
         ComboBoxCategories = new javax.swing.JComboBox<>();
@@ -158,17 +204,13 @@ public class produk extends javax.swing.JFrame {
         jLabel12 = new javax.swing.JLabel();
         jLabel13 = new javax.swing.JLabel();
         jLabel14 = new javax.swing.JLabel();
-        jLabel15 = new javax.swing.JLabel();
+        ChangeTextLabelDitemukan = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
         TabelProduk = new javax.swing.JTable();
         jPanel6 = new javax.swing.JPanel();
         jToggleButton2 = new javax.swing.JToggleButton();
         ButtonToTransaksi = new javax.swing.JToggleButton();
         jToggleButton1 = new javax.swing.JToggleButton();
-        jToggleButton3 = new javax.swing.JToggleButton();
-        jPanel7 = new javax.swing.JPanel();
-        jLabel2 = new javax.swing.JLabel();
-        ChangeTextNomor = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -224,7 +266,7 @@ public class produk extends javax.swing.JFrame {
                     .addGroup(jPanel3Layout.createSequentialGroup()
                         .addComponent(jLabel4)
                         .addGap(0, 25, Short.MAX_VALUE))
-                    .addComponent(jTextField1))
+                    .addComponent(InputNomorAtauNamaBarang))
                 .addContainerGap())
         );
         jPanel3Layout.setVerticalGroup(
@@ -233,13 +275,14 @@ public class produk extends javax.swing.JFrame {
                 .addContainerGap()
                 .addComponent(jLabel4)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jTextField1, javax.swing.GroupLayout.PREFERRED_SIZE, 42, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(InputNomorAtauNamaBarang, javax.swing.GroupLayout.PREFERRED_SIZE, 42, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
         jLabel5.setText("Kategori");
 
         ComboBoxCategories.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        ComboBoxCategories.addItemListener(this::ComboBoxCategoriesItemStateChanged);
         ComboBoxCategories.addActionListener(this::ComboBoxCategoriesActionPerformed);
 
         javax.swing.GroupLayout jPanel4Layout = new javax.swing.GroupLayout(jPanel4);
@@ -310,8 +353,8 @@ public class produk extends javax.swing.JFrame {
                         .addComponent(jLabel8)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(jLabel11))
-                    .addComponent(jLabel14, javax.swing.GroupLayout.DEFAULT_SIZE, 355, Short.MAX_VALUE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 59, Short.MAX_VALUE)
+                    .addComponent(jLabel14, javax.swing.GroupLayout.DEFAULT_SIZE, 357, Short.MAX_VALUE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 61, Short.MAX_VALUE)
                 .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel5Layout.createSequentialGroup()
                         .addComponent(jLabel9)
@@ -320,7 +363,7 @@ public class produk extends javax.swing.JFrame {
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(jLabel12, javax.swing.GroupLayout.PREFERRED_SIZE, 92, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addComponent(jLabel13, javax.swing.GroupLayout.PREFERRED_SIZE, 290, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(25, 25, Short.MAX_VALUE))
+                .addGap(27, 27, Short.MAX_VALUE))
         );
         jPanel5Layout.setVerticalGroup(
             jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -340,9 +383,9 @@ public class produk extends javax.swing.JFrame {
                 .addContainerGap())
         );
 
-        jLabel15.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
-        jLabel15.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabel15.setText("00");
+        ChangeTextLabelDitemukan.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
+        ChangeTextLabelDitemukan.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        ChangeTextLabelDitemukan.setText("00");
 
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
@@ -356,7 +399,7 @@ public class produk extends javax.swing.JFrame {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                     .addComponent(jLabel6, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel15, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(ChangeTextLabelDitemukan, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addGap(32, 32, 32)
                 .addComponent(jPanel5, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addContainerGap())
@@ -369,7 +412,7 @@ public class produk extends javax.swing.JFrame {
                     .addGroup(jPanel2Layout.createSequentialGroup()
                         .addComponent(jLabel6)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jLabel15, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                        .addComponent(ChangeTextLabelDitemukan, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                     .addComponent(jPanel4, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel5, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
@@ -388,7 +431,7 @@ public class produk extends javax.swing.JFrame {
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, true, true, false, true, true, true, false
+                false, false, false, false, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -410,22 +453,17 @@ public class produk extends javax.swing.JFrame {
         jToggleButton1.setText("Tambah Barang (F1)");
         jToggleButton1.addActionListener(this::jToggleButton1ActionPerformed);
 
-        jToggleButton3.setText("Hapus Barang");
-        jToggleButton3.addActionListener(this::jToggleButton3ActionPerformed);
-
         javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
         jPanel6.setLayout(jPanel6Layout);
         jPanel6Layout.setHorizontalGroup(
             jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel6Layout.createSequentialGroup()
                 .addGap(16, 16, 16)
-                .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.DEFAULT_SIZE, 357, Short.MAX_VALUE)
+                .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.DEFAULT_SIZE, 403, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jToggleButton1, javax.swing.GroupLayout.DEFAULT_SIZE, 401, Short.MAX_VALUE)
+                .addComponent(jToggleButton1, javax.swing.GroupLayout.DEFAULT_SIZE, 446, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jToggleButton2, javax.swing.GroupLayout.DEFAULT_SIZE, 384, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jToggleButton3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(jToggleButton2, javax.swing.GroupLayout.DEFAULT_SIZE, 429, Short.MAX_VALUE)
                 .addContainerGap())
         );
         jPanel6Layout.setVerticalGroup(
@@ -435,33 +473,7 @@ public class produk extends javax.swing.JFrame {
                 .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(jToggleButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jToggleButton2, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jToggleButton3, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-
-        jLabel2.setText("Dipilih Nomor: ");
-
-        ChangeTextNomor.setText("0000");
-
-        javax.swing.GroupLayout jPanel7Layout = new javax.swing.GroupLayout(jPanel7);
-        jPanel7.setLayout(jPanel7Layout);
-        jPanel7Layout.setHorizontalGroup(
-            jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel7Layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(jLabel2)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(ChangeTextNomor)
-                .addContainerGap(146, Short.MAX_VALUE))
-        );
-        jPanel7Layout.setVerticalGroup(
-            jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel7Layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel2)
-                    .addComponent(ChangeTextNomor))
+                    .addComponent(jToggleButton2, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
@@ -475,10 +487,7 @@ public class produk extends javax.swing.JFrame {
                     .addComponent(jPanel1, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jScrollPane1, javax.swing.GroupLayout.Alignment.TRAILING)
-                    .addComponent(jPanel6, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(jPanel7, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addGap(0, 0, Short.MAX_VALUE)))
+                    .addComponent(jPanel6, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
@@ -490,9 +499,7 @@ public class produk extends javax.swing.JFrame {
                 .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 439, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addComponent(jPanel7, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(32, 32, 32)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 68, Short.MAX_VALUE)
                 .addComponent(jPanel6, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
         );
@@ -515,7 +522,8 @@ public class produk extends javax.swing.JFrame {
         modal.pack();
         modal.setLocationRelativeTo(this);
         modal.setVisible(true);
-        
+
+        this.getAllProduk();
         this.renderTabel();
     }//GEN-LAST:event_jToggleButton1ActionPerformed
 
@@ -523,9 +531,21 @@ public class produk extends javax.swing.JFrame {
         // TODO add your handling code here:
     }//GEN-LAST:event_ComboBoxCategoriesActionPerformed
 
-    private void jToggleButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jToggleButton3ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_jToggleButton3ActionPerformed
+    private void ComboBoxCategoriesItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_ComboBoxCategoriesItemStateChanged
+        if (ItemEvent.SELECTED == evt.getStateChange()) {
+            int maxCombobox = this.ComboBoxCategories.getItemCount() - 1;
+            int selectedIdexItems = this.ComboBoxCategories.getSelectedIndex();
+
+            System.out.println("MAX ->" + maxCombobox);
+            System.out.println("now ->" + selectedIdexItems);
+            if (maxCombobox > 0 && maxCombobox == selectedIdexItems && this.categories != null) {
+                AddCategories addCategories = new AddCategories();
+                this.dialog.show(this, "Tambah kategori", addCategories, true);
+                this.renderCategory();
+                this.ComboBoxCategories.setSelectedIndex(this.ComboBoxCategories.getItemCount() - 2);
+            }
+        }
+    }//GEN-LAST:event_ComboBoxCategoriesItemStateChanged
 
     /**
      * @param args the command line arguments
@@ -554,8 +574,9 @@ public class produk extends javax.swing.JFrame {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JToggleButton ButtonToTransaksi;
-    private javax.swing.JLabel ChangeTextNomor;
+    private javax.swing.JLabel ChangeTextLabelDitemukan;
     private javax.swing.JComboBox<String> ComboBoxCategories;
+    private javax.swing.JTextField InputNomorAtauNamaBarang;
     private javax.swing.JTable TabelProduk;
     private javax.swing.JLabel TextDateTimeNow;
     private javax.swing.JLabel TextDayNow;
@@ -565,8 +586,6 @@ public class produk extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel12;
     private javax.swing.JLabel jLabel13;
     private javax.swing.JLabel jLabel14;
-    private javax.swing.JLabel jLabel15;
-    private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
@@ -579,11 +598,8 @@ public class produk extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel4;
     private javax.swing.JPanel jPanel5;
     private javax.swing.JPanel jPanel6;
-    private javax.swing.JPanel jPanel7;
     private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JTextField jTextField1;
     private javax.swing.JToggleButton jToggleButton1;
     private javax.swing.JToggleButton jToggleButton2;
-    private javax.swing.JToggleButton jToggleButton3;
     // End of variables declaration//GEN-END:variables
 }

@@ -15,6 +15,8 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.ArrayList;
 import javax.swing.event.TableModelEvent;
+import javax.swing.KeyStroke;
+import utils.Dialog;
 
 /**
  *
@@ -26,6 +28,9 @@ public class supplier extends javax.swing.JFrame {
     private TimeNow TIME = new TimeNow();
     private DefaultTableModel model;
     private SupplierControler supplierControler = new SupplierControler();
+    private List<SupplierInterface> supply = new ArrayList<>();
+    private int selectedRow = 0;
+    private Dialog dialog = new Dialog();
 
     /**
      * Creates new form produk
@@ -34,6 +39,7 @@ public class supplier extends javax.swing.JFrame {
         initComponents();
         TIME.startTime(this.TextDateTimeNow, this.TextDayNow);
         this.setupShortcut();
+        this.getAllSupplier();
         this.model = (DefaultTableModel) this.TabelSupplier.getModel();
         this.RenderTabel();
         this.setupTabelListener();
@@ -47,7 +53,35 @@ public class supplier extends javax.swing.JFrame {
         this.dispose();
     }
 
+    private void search() {
+        try {
+            this.supply = this.supplierControler.getByName(this.InputTextSupplierName.getText());
+        } catch (SQLException ex) {
+            System.getLogger(supplier.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        this.RenderTabel();
+    }
+
+    private void hapusSupplier() {
+        boolean isHapus = this.dialog.confirm(this, "Apakah anda ingin menghapus suppliyer " + this.supply.get(this.selectedRow).nama);
+        if (isHapus) {
+            try {
+                this.supplierControler.hapusSupplier(this.supply.get(this.selectedRow).id);
+            } catch (SQLException ex) {
+                this.dialog.error(this, ex.getMessage());
+            }
+        }
+    }
+
     private void setupTabelListener() {
+        this.TabelSupplier.getSelectionModel().addListSelectionListener(e -> {
+            int viewRow = this.TabelSupplier.getSelectedRow();
+            if (viewRow >= 0) {
+                this.selectedRow = this.TabelSupplier.convertRowIndexToModel(viewRow);
+                System.out.println("Selected Row -> " + this.selectedRow);
+            }
+        });
+
         this.model.addTableModelListener(Event -> {
             if (Event.getType() == TableModelEvent.UPDATE) {
                 int row = Event.getFirstRow();
@@ -62,12 +96,12 @@ public class supplier extends javax.swing.JFrame {
                     String nama = String.valueOf(semuaNilai[1]);
                     String alamat = String.valueOf(semuaNilai[2]);
                     String nomor_hp = String.valueOf(semuaNilai[3]);
-                    
+
                     try {
                         this.supplierControler.updateSupplier(new SupplierInterface(id, nama, alamat, nomor_hp));
-                        // simpan ke DB di sini
+                        this.dialog.info(this, "Penghapusan berhasil");
                     } catch (SQLException ex) {
-                        System.getLogger(supplier.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+                        this.dialog.error(this, ex.getMessage());
                     }
                 }
             }
@@ -75,24 +109,35 @@ public class supplier extends javax.swing.JFrame {
     }
 
     private void setupShortcut() {
-        javax.swing.KeyStroke esc = javax.swing.KeyStroke.getKeyStroke(
+        KeyStroke esc = KeyStroke.getKeyStroke(
                 java.awt.event.KeyEvent.VK_ESCAPE, 0);
+        KeyStroke enter = KeyStroke.getKeyStroke(
+                java.awt.event.KeyEvent.VK_ENTER, 0);
 
         this.getRootPane().registerKeyboardAction(
                 e -> toproduk(),
                 esc,
                 javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
         );
+        this.getRootPane().registerKeyboardAction(
+                e -> this.search(),
+                enter,
+                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
+    }
+
+    private void getAllSupplier() {
+        try {
+            this.supply = this.supplierControler.getAll();
+        } catch (SQLException ex) {
+            System.getLogger(supplier.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
     }
 
     private void RenderTabel() {
         this.model.setRowCount(0);
-        try {
-            for (SupplierInterface suply : this.supplierControler.getAll()) {
-                this.model.addRow(new Object[]{suply.id, suply.nama, suply.alamat, suply.nomorHp});
-            }
-        } catch (SQLException ex) {
-            System.getLogger(supplier.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        for (SupplierInterface suply : this.supply) {
+            this.model.addRow(new Object[]{suply.id, suply.nama, suply.alamat, suply.nomorHp});
         }
     }
 
@@ -114,10 +159,11 @@ public class supplier extends javax.swing.JFrame {
         jPanel6 = new javax.swing.JPanel();
         ButtonToAddSupplier = new javax.swing.JToggleButton();
         ButtonToTransaksi = new javax.swing.JToggleButton();
+        jButton1 = new javax.swing.JButton();
         jPanel2 = new javax.swing.JPanel();
         jPanel3 = new javax.swing.JPanel();
         jLabel4 = new javax.swing.JLabel();
-        jTextField1 = new javax.swing.JTextField();
+        InputTextSupplierName = new javax.swing.JTextField();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -189,24 +235,30 @@ public class supplier extends javax.swing.JFrame {
         ButtonToTransaksi.setText("Kembali (esc)");
         ButtonToTransaksi.addActionListener(this::ButtonToTransaksiActionPerformed);
 
+        jButton1.setText("HapusSupplier dipilih");
+        jButton1.addActionListener(this::jButton1ActionPerformed);
+
         javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
         jPanel6.setLayout(jPanel6Layout);
         jPanel6Layout.setHorizontalGroup(
             jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel6Layout.createSequentialGroup()
                 .addGap(16, 16, 16)
-                .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.DEFAULT_SIZE, 581, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 70, Short.MAX_VALUE)
-                .addComponent(ButtonToAddSupplier, javax.swing.GroupLayout.DEFAULT_SIZE, 586, Short.MAX_VALUE)
-                .addGap(15, 15, 15))
+                .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.DEFAULT_SIZE, 527, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 19, Short.MAX_VALUE)
+                .addComponent(ButtonToAddSupplier, javax.swing.GroupLayout.DEFAULT_SIZE, 535, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(jButton1))
         );
         jPanel6Layout.setVerticalGroup(
             jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel6Layout.createSequentialGroup()
+            .addGroup(jPanel6Layout.createSequentialGroup()
                 .addContainerGap()
-                .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(ButtonToAddSupplier, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                    .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(ButtonToAddSupplier, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(jButton1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap(9, Short.MAX_VALUE))
         );
 
@@ -224,7 +276,7 @@ public class supplier extends javax.swing.JFrame {
                     .addGroup(jPanel3Layout.createSequentialGroup()
                         .addComponent(jLabel4)
                         .addGap(0, 260, Short.MAX_VALUE))
-                    .addComponent(jTextField1))
+                    .addComponent(InputTextSupplierName))
                 .addContainerGap())
         );
         jPanel3Layout.setVerticalGroup(
@@ -233,7 +285,7 @@ public class supplier extends javax.swing.JFrame {
                 .addContainerGap()
                 .addComponent(jLabel4)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jTextField1, javax.swing.GroupLayout.PREFERRED_SIZE, 42, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(InputTextSupplierName, javax.swing.GroupLayout.PREFERRED_SIZE, 42, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
@@ -291,13 +343,17 @@ public class supplier extends javax.swing.JFrame {
         dialog.pack();
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
-        
+
         this.RenderTabel();
     }//GEN-LAST:event_ButtonToAddSupplierActionPerformed
 
     private void ButtonToTransaksiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ButtonToTransaksiActionPerformed
         this.toproduk();
     }//GEN-LAST:event_ButtonToTransaksiActionPerformed
+
+    private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
+        this.hapusSupplier();
+    }//GEN-LAST:event_jButton1ActionPerformed
 
     /**
      * @param args the command line arguments
@@ -327,9 +383,11 @@ public class supplier extends javax.swing.JFrame {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JToggleButton ButtonToAddSupplier;
     private javax.swing.JToggleButton ButtonToTransaksi;
+    private javax.swing.JTextField InputTextSupplierName;
     private javax.swing.JTable TabelSupplier;
     private javax.swing.JLabel TextDateTimeNow;
     private javax.swing.JLabel TextDayNow;
+    private javax.swing.JButton jButton1;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JPanel jPanel1;
@@ -337,6 +395,5 @@ public class supplier extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel3;
     private javax.swing.JPanel jPanel6;
     private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JTextField jTextField1;
     // End of variables declaration//GEN-END:variables
 }

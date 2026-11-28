@@ -15,8 +15,12 @@ import java.util.List;
 import utils.Text;
 import Controller.ProdukController;
 import Model.interfaces.categoriesInterface;
+import View.components.AddBatch;
+import View.components.AddCategories;
 import java.util.ArrayList;
+import javax.swing.JDialog;
 import javax.swing.JOptionPane;
+import utils.Dialog;
 
 /**
  *
@@ -35,6 +39,7 @@ public class detail_produk extends javax.swing.JFrame {
     private List<product_batchInterface> batch = null;
     private List<categoriesInterface> categoris = new ArrayList<>();
     private Text tx = new Text();
+    private Dialog dialog = new Dialog();
 
     private void renderTabel() {
         this.model.setRowCount(0);
@@ -74,7 +79,8 @@ public class detail_produk extends javax.swing.JFrame {
                     tx.parseUangDouble(this.InputTextHargaJual.getText())
             );
             try {
-                
+                this.produk.updateProduk(this.nomorProduk, prodUpdate);
+                this.dialog.info(this, "Berhasil update data");
                 System.out.println("Berhasil updateed ROW -> "+ this.detControler.updateProduk(this.nomorProdukTemp, prodUpdate));
             } catch (SQLException ex) {
                 System.getLogger(detail_produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
@@ -97,6 +103,8 @@ public class detail_produk extends javax.swing.JFrame {
 
             if (pilihan == JOptionPane.YES_OPTION) {
                 this.produk.HapusProduk(this.nomorProduk);
+                this.dialog.info(this, "Berhasil menghapus\nAnda akan dikembalikan ke halaman produk");
+                this.toproduk();
                 System.out.println("Lanjut hapus");
             } else {
                 System.out.println("Dibatalkan");
@@ -123,6 +131,14 @@ public class detail_produk extends javax.swing.JFrame {
         }
         this.ComboBoxCategori.addItem("Tambah baru");
     }
+    
+    private void addBatch(){
+        AddBatch batch = new AddBatch(this.nomorProduk, this.getproduk.stok);
+        this.dialog.show(this, "Tambah Batch", batch, true);
+        this.getFromModel();
+        this.renderTabel();
+        this.initComponentsText();
+    }
 
     private void initComponentsText() {
         this.InputTextNomorBarang.setText(this.nomorProduk);
@@ -134,6 +150,14 @@ public class detail_produk extends javax.swing.JFrame {
         this.renderCategory();
         this.ComboBoxCategori.setSelectedItem(this.getproduk.String_categories);
     }
+    
+    private void getFromModel(){
+        try {
+            this.getproduk = this.detControler.getProdukByNumber(this.nomorProduk);
+        } catch (SQLException ex) {
+            System.getLogger(detail_produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+    }
 
     /**
      * Creates new form produk
@@ -143,11 +167,7 @@ public class detail_produk extends javax.swing.JFrame {
         TIME.startTime(this.TextDateTimeNow, this.TextDayNow);
         this.nomorProduk = nomorProduk;
         this.model = (DefaultTableModel) this.TabelBatches.getModel();
-        try {
-            this.getproduk = this.detControler.getProdukByNumber(this.nomorProduk);
-        } catch (SQLException ex) {
-            System.getLogger(detail_produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
-        }
+        this.getFromModel();
         this.setupShortcut();
         this.renderTabel();
         this.initComponentsText();
@@ -224,6 +244,7 @@ public class detail_produk extends javax.swing.JFrame {
         ButtonHapusBarang = new javax.swing.JToggleButton();
         ButtonToTransaksi = new javax.swing.JToggleButton();
         jToggleButton1 = new javax.swing.JToggleButton();
+        ButtonTambahBarang = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -379,6 +400,7 @@ public class detail_produk extends javax.swing.JFrame {
         jLabel4.setText("Kategori");
 
         ComboBoxCategori.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        ComboBoxCategori.addItemListener(this::ComboBoxCategoriItemStateChanged);
 
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
@@ -488,27 +510,34 @@ public class detail_produk extends javax.swing.JFrame {
         jToggleButton1.setText("Simpan Barang");
         jToggleButton1.addActionListener(this::jToggleButton1ActionPerformed);
 
+        ButtonTambahBarang.setText("Tambah Barang");
+        ButtonTambahBarang.addActionListener(this::ButtonTambahBarangActionPerformed);
+
         javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
         jPanel6.setLayout(jPanel6Layout);
         jPanel6Layout.setHorizontalGroup(
             jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel6Layout.createSequentialGroup()
                 .addGap(16, 16, 16)
-                .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.DEFAULT_SIZE, 374, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jToggleButton1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(jToggleButton1, javax.swing.GroupLayout.DEFAULT_SIZE, 384, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(ButtonHapusBarang, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGap(15, 15, 15))
+                .addComponent(ButtonHapusBarang, javax.swing.GroupLayout.DEFAULT_SIZE, 376, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(ButtonTambahBarang, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addContainerGap())
         );
         jPanel6Layout.setVerticalGroup(
             jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel6Layout.createSequentialGroup()
+            .addGroup(jPanel6Layout.createSequentialGroup()
                 .addContainerGap()
-                .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jToggleButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(ButtonHapusBarang, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(ButtonTambahBarang, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(ButtonToTransaksi, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(jToggleButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(ButtonHapusBarang, javax.swing.GroupLayout.PREFERRED_SIZE, 62, javax.swing.GroupLayout.PREFERRED_SIZE)))
                 .addContainerGap(9, Short.MAX_VALUE))
         );
 
@@ -560,6 +589,22 @@ public class detail_produk extends javax.swing.JFrame {
         this.InputTextHargaJual.setText(tx.formatUang(textBefore));
     }//GEN-LAST:event_InputTextHargaJualKeyReleased
 
+    private void ButtonTambahBarangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ButtonTambahBarangActionPerformed
+        this.addBatch();
+    }//GEN-LAST:event_ButtonTambahBarangActionPerformed
+
+    private void ComboBoxCategoriItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_ComboBoxCategoriItemStateChanged
+                int maxCombobox = this.ComboBoxCategori.getItemCount();
+        int selectedIdexItems = this.ComboBoxCategori.getSelectedIndex();
+        
+        if(maxCombobox == selectedIdexItems){
+            AddCategories addCategories = new AddCategories();
+            this.dialog.show(this, "Tambah kategori", addCategories, true);
+            this.renderCategory();
+            this.ComboBoxCategori.setSelectedIndex(this.ComboBoxCategori.getItemCount()-1);
+        }
+    }//GEN-LAST:event_ComboBoxCategoriItemStateChanged
+
     /**
      * @param args the command line arguments
      */
@@ -587,6 +632,7 @@ public class detail_produk extends javax.swing.JFrame {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JToggleButton ButtonHapusBarang;
+    private javax.swing.JButton ButtonTambahBarang;
     private javax.swing.JToggleButton ButtonToTransaksi;
     private javax.swing.JLabel ChangeTextPotensiPemasukan;
     private javax.swing.JLabel ChangeTextStokSekarang;

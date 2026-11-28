@@ -70,4 +70,8 @@ public class Text {
     public Long parseUangLong(String text) {
         return parseUang(text).longValue();
     }
+
+    public String parseUangString(String text) {
+        return parseUang(text).toPlainString();
+    }
 }

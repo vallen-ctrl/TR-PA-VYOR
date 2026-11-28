@@ -4,10 +4,18 @@
  */
 package Controller;
 
+import Model.categories;
+import Model.interfaces.categoriesInterface;
+import java.sql.SQLException;
 /**
  *
  * @author vallen
  */
 public class CategoriControler {
+    private categories cat = new categories();
     
+    public void addCategories (categoriesInterface categories) throws SQLException{
+        categories.dihapus = false;
+        cat.add(categories);
+    }
 }

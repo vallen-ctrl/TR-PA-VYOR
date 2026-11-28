@@ -4,17 +4,88 @@
  */
 package View.components;
 
+import Controller.ProdukController;
+import Controller.SupplierControler;
+import Model.interfaces.SupplierInterface;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import Model.interfaces.product_batchInterface;
+import java.awt.Window;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import javax.swing.SwingUtilities;
+import utils.Dialog;
+import utils.Text;
+
 /**
  *
  * @author vallen
  */
 public class AddBatch extends javax.swing.JPanel {
+    private List<SupplierInterface> supplier = new ArrayList<>();
+    private SupplierControler supplierController = new SupplierControler();
+    private ProdukController produkController = new ProdukController();
+    private String NomorBarang = null;
+    private int qtySisa = 0;
+    private Text tx = new Text();
+    private BigDecimal hargaBeli;
+    private Dialog dialog = new Dialog();
+    
+    private void closeWindow() {
+        Window w = SwingUtilities.getWindowAncestor(this);
+        if (w != null) {
+            w.dispose();
+        }
+    }
+    
+    private LocalDate toLocalDate(javax.swing.JSpinner spinner) {
+        return ((java.util.Date) spinner.getValue())
+                .toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+    }
+    
+    private void renderSupplier() {
+        this.ComboboxSupplier.removeAllItems();
+        try {
+            this.supplier = this.supplierController.getAll();
+            for (SupplierInterface prod : this.supplier) {
+                this.ComboboxSupplier.addItem(prod.nama);
+            }
+        } catch (SQLException ex) {
+            System.getLogger(AddBarang.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+    }
+    
+    private void insertBatch(){
+        int indexSelected = this.ComboboxSupplier.getSelectedIndex();
+        int idSupplier = this.supplier.get(indexSelected).id;
+        
+        product_batchInterface batch = new product_batchInterface(
+                idSupplier, this.hargaBeli ,(int)this.InputSpinnerQTY.getValue(), 
+                this.qtySisa, this.toLocalDate(this.InputDatePemesanan), 
+                this.toLocalDate(this.InputDateKedatangan), this.toLocalDate(this.InputDateKadaluarsa)
+        );
+        
+        try {
+            boolean isConfirmation = this.dialog.confirm(this, "Apakah anda sudah yakin?");
+            if(isConfirmation){
+                this.produkController.tambahBatch(this.NomorBarang, batch);
+                this.dialog.info(this, "Berhasil menambahkan produk");
+                this.closeWindow();
+            }
+        } catch (SQLException ex) {
+            System.getLogger(AddBatch.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+    }
 
     /**
      * Creates new form AddBatch
      */
-    public AddBatch() {
+    public AddBatch(String nomorBarang, int qtySisa) {
         initComponents();
+        this.renderSupplier();
+        this.NomorBarang = nomorBarang;
+        this.qtySisa = qtySisa;
     }
 
     /**
@@ -29,7 +100,7 @@ public class AddBatch extends javax.swing.JPanel {
         jLabel1 = new javax.swing.JLabel();
         jPanel1 = new javax.swing.JPanel();
         jLabel2 = new javax.swing.JLabel();
-        ComboBoxSupplier = new javax.swing.JComboBox<>();
+        ComboboxSupplier = new javax.swing.JComboBox<>();
         jPanel2 = new javax.swing.JPanel();
         jLabel3 = new javax.swing.JLabel();
         InputSpinnerQTY = new javax.swing.JSpinner();
@@ -42,8 +113,11 @@ public class AddBatch extends javax.swing.JPanel {
         jPanel5 = new javax.swing.JPanel();
         jLabel6 = new javax.swing.JLabel();
         InputDateKadaluarsa = new javax.swing.JSpinner();
-        jButton1 = new javax.swing.JButton();
+        buttonCloseWindow = new javax.swing.JButton();
         jButton2 = new javax.swing.JButton();
+        jPanel6 = new javax.swing.JPanel();
+        jLabel7 = new javax.swing.JLabel();
+        InputHargaBeli = new javax.swing.JTextField();
 
         jLabel1.setFont(new java.awt.Font("Monospaced", 1, 24)); // NOI18N
         jLabel1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
@@ -51,7 +125,7 @@ public class AddBatch extends javax.swing.JPanel {
 
         jLabel2.setText("Nama Supplier");
 
-        ComboBoxSupplier.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        ComboboxSupplier.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
@@ -63,7 +137,7 @@ public class AddBatch extends javax.swing.JPanel {
                     .addGroup(jPanel1Layout.createSequentialGroup()
                         .addComponent(jLabel2)
                         .addGap(0, 0, Short.MAX_VALUE))
-                    .addComponent(ComboBoxSupplier, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(ComboboxSupplier, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
         jPanel1Layout.setVerticalGroup(
@@ -72,7 +146,7 @@ public class AddBatch extends javax.swing.JPanel {
                 .addContainerGap()
                 .addComponent(jLabel2)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(ComboBoxSupplier, javax.swing.GroupLayout.PREFERRED_SIZE, 39, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(ComboboxSupplier, javax.swing.GroupLayout.PREFERRED_SIZE, 39, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
@@ -184,10 +258,42 @@ public class AddBatch extends javax.swing.JPanel {
                 .addContainerGap())
         );
 
-        jButton1.setText("Kembali");
+        buttonCloseWindow.setText("Kembali");
+        buttonCloseWindow.addActionListener(this::buttonCloseWindowActionPerformed);
 
         jButton2.setText("Simpan");
         jButton2.addActionListener(this::jButton2ActionPerformed);
+
+        jLabel7.setText("Harga Beli");
+
+        InputHargaBeli.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                InputHargaBeliKeyReleased(evt);
+            }
+        });
+
+        javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
+        jPanel6.setLayout(jPanel6Layout);
+        jPanel6Layout.setHorizontalGroup(
+            jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(jPanel6Layout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(InputHargaBeli)
+                    .addGroup(jPanel6Layout.createSequentialGroup()
+                        .addComponent(jLabel7)
+                        .addGap(0, 0, Short.MAX_VALUE)))
+                .addContainerGap())
+        );
+        jPanel6Layout.setVerticalGroup(
+            jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(jPanel6Layout.createSequentialGroup()
+                .addContainerGap()
+                .addComponent(jLabel7)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(InputHargaBeli, javax.swing.GroupLayout.DEFAULT_SIZE, 39, Short.MAX_VALUE)
+                .addContainerGap())
+        );
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
@@ -203,9 +309,10 @@ public class AddBatch extends javax.swing.JPanel {
                     .addComponent(jPanel4, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel5, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
-                        .addComponent(jButton1, javax.swing.GroupLayout.DEFAULT_SIZE, 165, Short.MAX_VALUE)
+                        .addComponent(buttonCloseWindow, javax.swing.GroupLayout.DEFAULT_SIZE, 165, Short.MAX_VALUE)
                         .addGap(18, 18, 18)
-                        .addComponent(jButton2, javax.swing.GroupLayout.DEFAULT_SIZE, 169, Short.MAX_VALUE)))
+                        .addComponent(jButton2, javax.swing.GroupLayout.DEFAULT_SIZE, 169, Short.MAX_VALUE))
+                    .addComponent(jPanel6, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
@@ -218,6 +325,8 @@ public class AddBatch extends javax.swing.JPanel {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(jPanel6, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(jPanel3, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(jPanel4, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -225,24 +334,35 @@ public class AddBatch extends javax.swing.JPanel {
                 .addComponent(jPanel5, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 58, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(buttonCloseWindow, javax.swing.GroupLayout.PREFERRED_SIZE, 58, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(jButton2, javax.swing.GroupLayout.PREFERRED_SIZE, 58, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
     }// </editor-fold>//GEN-END:initComponents
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
-        // TODO add your handling code here:
+        this.insertBatch();
     }//GEN-LAST:event_jButton2ActionPerformed
+
+    private void InputHargaBeliKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_InputHargaBeliKeyReleased
+        String value = this.InputHargaBeli.getText();
+        this.hargaBeli = this.tx.parseUang(value);
+        this.InputHargaBeli.setText(this.tx.formatUang(this.hargaBeli));
+    }//GEN-LAST:event_InputHargaBeliKeyReleased
+
+    private void buttonCloseWindowActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCloseWindowActionPerformed
+        this.closeWindow();
+    }//GEN-LAST:event_buttonCloseWindowActionPerformed
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JComboBox<String> ComboBoxSupplier;
+    private javax.swing.JComboBox<String> ComboboxSupplier;
     private javax.swing.JSpinner InputDateKadaluarsa;
     private javax.swing.JSpinner InputDateKedatangan;
     private javax.swing.JSpinner InputDatePemesanan;
+    private javax.swing.JTextField InputHargaBeli;
     private javax.swing.JSpinner InputSpinnerQTY;
-    private javax.swing.JButton jButton1;
+    private javax.swing.JButton buttonCloseWindow;
     private javax.swing.JButton jButton2;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
@@ -250,10 +370,12 @@ public class AddBatch extends javax.swing.JPanel {
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
+    private javax.swing.JLabel jLabel7;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel3;
     private javax.swing.JPanel jPanel4;
     private javax.swing.JPanel jPanel5;
+    private javax.swing.JPanel jPanel6;
     // End of variables declaration//GEN-END:variables
 }

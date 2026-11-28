@@ -13,6 +13,10 @@ public class categoriesInterface {
     public String name;
     public Boolean dihapus;
 
+    public categoriesInterface(String name) {
+        this.name = name;
+    }
+
     public categoriesInterface(String name, boolean dihapus) {
         this.name = name;
         this.dihapus = dihapus;

@@ -9,6 +9,7 @@ import Model.interfaces.SupplierInterface;
 import java.awt.Window;
 import java.sql.SQLException;
 import javax.swing.SwingUtilities;
+import utils.Dialog;
 
 /**
  *
@@ -20,7 +21,7 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
     private Integer idSupplier;
     private String[] EditOrAdd = {"Tambah Supplier", "Edit Supplier"};
     private SupplierControler supplierControler = new SupplierControler();
-
+    private Dialog dialog = new Dialog();
     /**
      * Creates new form ModalAddOrEditSupplier
      */
@@ -225,8 +226,10 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
             
             try {
                 this.supplierControler.addSupplier(add);
+                this.dialog.info(this, "Berhasil menambahkan supplier baru");
             } catch (SQLException ex) {
                 this.TextError.setText(ex.getMessage());
+                this.dialog.error(this, ex.getMessage());
                 System.getLogger(ModalAddOrEditSupplier.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
             }finally{
                 this.closeWindow();
