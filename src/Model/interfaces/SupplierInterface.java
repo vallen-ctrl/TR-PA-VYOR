@@ -21,6 +21,15 @@ public class SupplierInterface{
         this.alamat = alamat;
         this.nomorHp = nomorHp;
     }
+    
+    
+
+    public SupplierInterface(String nama, String alamat, String nomorHp, Integer dihapus) {
+        this.nama = nama;
+        this.alamat = alamat;
+        this.nomorHp = nomorHp;
+        this.dihapus = dihapus;
+    }
 
     public SupplierInterface(String nama, String alamat, String nomorHp) {
         this.nama = nama;

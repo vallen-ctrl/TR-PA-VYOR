@@ -409,7 +409,7 @@ public class AddBarang extends javax.swing.JPanel {
         jLabel10.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
         jLabel10.setText("Tanggal Masuk (yyyy/MM/dd)");
 
-        InputDateTanggalMasuk.setModel(new javax.swing.SpinnerDateModel(new java.util.Date(1795574764770L), null, null, java.util.Calendar.DAY_OF_MONTH));
+        InputDateTanggalMasuk.setModel(new javax.swing.SpinnerDateModel());
 
         javax.swing.GroupLayout jPanel8Layout = new javax.swing.GroupLayout(jPanel8);
         jPanel8.setLayout(jPanel8Layout);
@@ -433,7 +433,7 @@ public class AddBarang extends javax.swing.JPanel {
         jLabel11.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
         jLabel11.setText("Tanggal Kadaluarsa (yyyy/MM/dd)");
 
-        InputDateTanggalKadaluarsa.setModel(new javax.swing.SpinnerDateModel(new java.util.Date(1795574757268L), null, null, java.util.Calendar.DAY_OF_MONTH));
+        InputDateTanggalKadaluarsa.setModel(new javax.swing.SpinnerDateModel());
 
         javax.swing.GroupLayout jPanel9Layout = new javax.swing.GroupLayout(jPanel9);
         jPanel9.setLayout(jPanel9Layout);

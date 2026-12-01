@@ -137,7 +137,7 @@
                   <Component id="ButtonCari" linkSize="4" min="-2" max="-2" attributes="0"/>
                   <EmptySpace type="unrelated" max="-2" attributes="0"/>
                   <Component id="ButtonReset" linkSize="4" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace pref="179" max="32767" attributes="0"/>
+                  <EmptySpace pref="162" max="32767" attributes="0"/>
               </Group>
           </Group>
         </DimensionLayout>
@@ -195,10 +195,11 @@
         <Component class="javax.swing.JComboBox" name="ComboStatus">
           <Properties>
             <Property name="model" type="javax.swing.ComboBoxModel" editor="org.netbeans.modules.form.editors2.ComboBoxModelEditor">
-              <StringArray count="3">
+              <StringArray count="4">
                 <StringItem index="0" value="Semua"/>
-                <StringItem index="1" value="Selesai"/>
-                <StringItem index="2" value="Retur"/>
+                <StringItem index="1" value="selesai"/>
+                <StringItem index="2" value="dibatalkan"/>
+                <StringItem index="3" value="refund"/>
               </StringArray>
             </Property>
           </Properties>
@@ -372,7 +373,7 @@
     </Component>
     <Component class="javax.swing.JButton" name="ButtonRetur">
       <Properties>
-        <Property name="text" type="java.lang.String" value="Retur / Refund"/>
+        <Property name="text" type="java.lang.String" value="Retur Barang"/>
       </Properties>
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="ButtonReturActionPerformed"/>

@@ -5,7 +5,7 @@
 package utils;
 
 import java.time.LocalDate;
-import java.time.Month;
+import java.time.Year; //saya ubah yang awalnya import java.time.Month;
 import java.util.InputMismatchException;
 
 /**
@@ -16,19 +16,27 @@ public class voucher {
 
     public Integer extensionDays = 3;
     public Integer Lenght = 4;
-    
-    public boolean chekDateStartEndNow(LocalDate timeNow, LocalDate timeStart, LocalDate timeEnd){
+
+    public boolean chekDateStartEndNow(LocalDate timeNow, LocalDate timeStart, LocalDate timeEnd) {
         return timeNow.isAfter(timeStart.minusDays(1))
                 && timeNow.isBefore(timeEnd.plusDays(1));
     }
 
     public boolean checkIsValidDate(LocalDate TimeNow, LocalDate timeBirthDay) {
-        LocalDate batasAwal = LocalDate.of(
-                TimeNow.getYear(),
-                timeBirthDay.getMonth(),
-                timeBirthDay.getDayOfMonth()
-        );
+//        LocalDate batasAwal = LocalDate.of(
+//                TimeNow.getYear(),
+//                timeBirthDay.getMonth(),
+//                timeBirthDay.getDayOfMonth()
+//        );
+        int bulan = timeBirthDay.getMonthValue();
+        int hari = timeBirthDay.getDayOfMonth();
 
+        //Jika lahir 29 Feb dan tahun berjalan bukan tahun kabisat, geser ke 28 Feb
+        if (bulan == 2 && hari == 29 && !Year.of(TimeNow.getYear()).isLeap()) {
+            hari = 28;
+        }
+
+        LocalDate batasAwal = LocalDate.of(TimeNow.getYear(), bulan, hari);
         LocalDate batasAkhir = batasAwal.plusDays(this.extensionDays);
 
         //disini karena isBefore "<" bukan "<=" dan begitupun isAfter maka harus ada sedikit perubahan. untuk menyesuaikan
@@ -36,7 +44,6 @@ public class voucher {
         //maka kalau tanpa plus dan minus berarti tanggal validnya hanya dari tanggal 11 - 12 
         //karena bentuk logikanya gini 10-10 > tanggal sekarang && tanggal sekarang < 13-10
         //jadi tanggal validnya hanya 11 sampai 12
-      
         return this.chekDateStartEndNow(TimeNow, batasAwal, batasAkhir);
     }
 

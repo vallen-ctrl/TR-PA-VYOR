@@ -5,7 +5,7 @@
 package sistemkasir;
 
 import java.sql.*;
-import Model.Computer;
+import javax.swing.JFrame;
 
 /**
  *
@@ -17,7 +17,12 @@ public class Main {
      * @param args the command line arguments
      */
     public static void main(String[] args) throws SQLException {
-        
+        java.awt.EventQueue.invokeLater(() -> {
+            View.Transaksi form = new View.Transaksi();
+            form.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            form.setExtendedState(JFrame.MAXIMIZED_BOTH);
+            form.setVisible(true);
+        });
     }
 
 }

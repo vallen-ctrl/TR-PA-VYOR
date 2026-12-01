@@ -11,12 +11,16 @@ import javax.swing.JDialog;
 import javax.swing.table.DefaultTableModel;
 import Controller.SupplierControler;
 import Model.interfaces.SupplierInterface;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.ArrayList;
 import javax.swing.event.TableModelEvent;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import utils.Dialog;
+import View.components.ModalAddOrEditSupplier;
 
 /**
  *
@@ -73,12 +77,42 @@ public class supplier extends javax.swing.JFrame {
         }
     }
 
+    private void toModalEditOrAdd(SupplierInterface addOrEdit) {
+        ModalAddOrEditSupplier modal = addOrEdit!= null ? new ModalAddOrEditSupplier(addOrEdit) : new ModalAddOrEditSupplier();
+        dialog.show(this, "Edit", modal, true);
+    }
+
     private void setupTabelListener() {
         this.TabelSupplier.getSelectionModel().addListSelectionListener(e -> {
             int viewRow = this.TabelSupplier.getSelectedRow();
             if (viewRow >= 0) {
                 this.selectedRow = this.TabelSupplier.convertRowIndexToModel(viewRow);
                 System.out.println("Selected Row -> " + this.selectedRow);
+            }
+        });
+
+        this.TabelSupplier.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e)) {
+                    return;
+                }
+
+                int viewRow = TabelSupplier.rowAtPoint(e.getPoint());
+                if (viewRow < 0) {
+                    return;
+                }
+
+                int modelRow = TabelSupplier.convertRowIndexToModel(viewRow);
+
+                toModalEditOrAdd(new SupplierInterface(
+                        (int) model.getValueAt(modelRow, 0),
+                        (String) model.getValueAt(modelRow, 1),
+                        (String) model.getValueAt(modelRow, 2),
+                        (String) model.getValueAt(modelRow, 3)));
+                
+                getAllSupplier();
+                RenderTabel();
             }
         });
 
@@ -213,11 +247,11 @@ public class supplier extends javax.swing.JFrame {
                 {null, null, null, null}
             },
             new String [] {
-                "Nomor", "Nama Supplier", "Alamat", "Nomor Hp"
+                "No.", "Nama Supplier", "Alamat", "Nomor Hp"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, true, true, true
+                false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {

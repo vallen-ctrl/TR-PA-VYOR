@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import javax.swing.SwingUtilities;
 import utils.Dialog;
 
+
 /**
  *
  * @author vallen
@@ -18,8 +19,8 @@ import utils.Dialog;
 public class ModalAddOrEditSupplier extends javax.swing.JPanel {
 
     private boolean isAdd = true;
-    private Integer idSupplier;
-    private String[] EditOrAdd = {"Tambah Supplier", "Edit Supplier"};
+    private SupplierInterface supplier;
+    private String[] EditOrAdd = {"Tambah SuppladdSupplierier", "Edit Supplier"};
     private SupplierControler supplierControler = new SupplierControler();
     private Dialog dialog = new Dialog();
     /**
@@ -32,11 +33,18 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
         );
     }
     
-    public ModalAddOrEditSupplier(int idSupplier) {
+    private void editIsAvaliable(){
+        this.InputTextNama.setText(this.supplier.nama);
+        this.InputTextAlamatLengkap.setText(this.supplier.alamat);
+        this.InputTextNomorHp.setText(this.supplier.nomorHp);
+    }
+    
+    public ModalAddOrEditSupplier(SupplierInterface idSupplier) {
         initComponents();
         this.isAdd = false;
         this.setHeaderText();
-        this.idSupplier = idSupplier;
+        this.supplier = idSupplier;
+        this.editIsAvaliable();
     }
 
     public ModalAddOrEditSupplier() {
@@ -72,10 +80,8 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
         jLabel6 = new javax.swing.JLabel();
         InputTextNomorHp = new javax.swing.JTextField();
         jLabel7 = new javax.swing.JLabel();
-        InputCheckBoxMasihAktif = new javax.swing.JCheckBox();
         ButtonKembali = new javax.swing.JToggleButton();
         ButtonSimpan = new javax.swing.JToggleButton();
-        TextError = new javax.swing.JLabel();
 
         TextIsAdd.setFont(new java.awt.Font("Monospaced", 1, 24)); // NOI18N
         TextIsAdd.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
@@ -165,9 +171,6 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
-        InputCheckBoxMasihAktif.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
-        InputCheckBoxMasihAktif.setText("Masih Aktif?");
-
         ButtonKembali.setText("Kembali");
         ButtonKembali.addActionListener(this::ButtonKembaliActionPerformed);
 
@@ -182,11 +185,9 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
             .addGroup(layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(TextError, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(InputCheckBoxMasihAktif, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
                         .addComponent(ButtonKembali, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addGap(18, 18, 18)
@@ -204,11 +205,7 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
                 .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, 49, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jPanel3, javax.swing.GroupLayout.PREFERRED_SIZE, 49, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(InputCheckBoxMasihAktif, javax.swing.GroupLayout.PREFERRED_SIZE, 48, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(TextError, javax.swing.GroupLayout.PREFERRED_SIZE, 43, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGap(34, 34, 34)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                     .addComponent(ButtonKembali, javax.swing.GroupLayout.DEFAULT_SIZE, 52, Short.MAX_VALUE)
                     .addComponent(ButtonSimpan, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
@@ -217,18 +214,28 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     private void ButtonSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ButtonSimpanActionPerformed
+        SupplierInterface SupplierNow = new SupplierInterface(
+                this.InputTextNama.getText(),
+                this.InputTextAlamatLengkap.getText(),
+                this.InputTextNomorHp.getText()
+        );
+
         if(this.isAdd){
-            SupplierInterface add = new SupplierInterface(
-                    this.InputTextNama.getText(),
-                    this.InputTextAlamatLengkap.getText(),
-                    this.InputTextNomorHp.getText()
-            );
-            
             try {
-                this.supplierControler.addSupplier(add);
+                this.supplierControler.addSupplier(SupplierNow);
                 this.dialog.info(this, "Berhasil menambahkan supplier baru");
             } catch (SQLException ex) {
-                this.TextError.setText(ex.getMessage());
+                this.dialog.error(this, ex.getMessage());
+                System.getLogger(ModalAddOrEditSupplier.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            }finally{
+                this.closeWindow();
+            }
+        }else{
+            try {
+                SupplierNow.id = this.supplier.id;
+                this.supplierControler.updateSupplier(SupplierNow);
+                this.dialog.info(this, "Berhasil memperbaharui supplier supplier baru");
+            } catch (SQLException ex) {
                 this.dialog.error(this, ex.getMessage());
                 System.getLogger(ModalAddOrEditSupplier.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
             }finally{
@@ -245,11 +252,9 @@ public class ModalAddOrEditSupplier extends javax.swing.JPanel {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JToggleButton ButtonKembali;
     private javax.swing.JToggleButton ButtonSimpan;
-    private javax.swing.JCheckBox InputCheckBoxMasihAktif;
     private javax.swing.JTextField InputTextAlamatLengkap;
     private javax.swing.JTextField InputTextNama;
     private javax.swing.JTextField InputTextNomorHp;
-    private javax.swing.JLabel TextError;
     private javax.swing.JLabel TextIsAdd;
     private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel3;

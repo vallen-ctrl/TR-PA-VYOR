@@ -27,23 +27,64 @@ import java.util.Set;
  *
  * @author ricor
  */
-
 public class ReturController {
 
     public static final int BATAS_HARI = 3;
+    public static final String STATUS_DIBATALKAN = "dibatalkan";
+    public static final String STATUS_REFUND = "refund";
 
-    /** Satu item yang diretur. layakDijual = kondisi barang baik (stok bertambah kembali). */
+    /**
+     * Satu item yang diretur. layakDijual = kondisi barang baik (stok bertambah
+     * kembali).
+     */
+    public Map<Long, Integer> ambilJumlahSudahDiretur(long transaksiId) {
+        Map<Long, Integer> hasil = new HashMap<>();
+        Database db = new Database();
+        boolean terbuka = false;
+        try {
+            Statement stm = db.start();
+            terbuka = true;
+            Connection c = stm.getConnection();
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT ri.transaction_item_id AS item_id, COALESCE(SUM(ri.jumlah), 0) AS total "
+                    + "FROM return_items ri JOIN `returns` r ON r.id = ri.return_id "
+                    + "WHERE r.transaction_id = ? GROUP BY ri.transaction_item_id")) {
+                ps.setLong(1, transaksiId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        hasil.put(rs.getLong("item_id"), rs.getInt("total"));
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // kembalikan map kosong jika gagal membaca riwayat retur
+        } finally {
+            if (terbuka) {
+                try {
+                    db.close();
+                } catch (SQLException ignored) {
+                }
+            }
+        }
+        return hasil;
+    }
+
     public record ItemRetur(long transactionItemId, int jumlah, boolean layakDijual) {
+
     }
 
     public record HasilRetur(boolean berhasil, String pesan, long returId,
             BigDecimal totalRefund, String statusTransaksi, boolean voucherDikembalikan) {
+
     }
 
     private record ItemAsal(int productId, int jumlah, BigDecimal harga) {
+
     }
 
-    /** Pelanggaran aturan retur (bukan error teknis). */
+    /**
+     * Pelanggaran aturan retur (bukan error teknis).
+     */
     private static class AturanRetur extends RuntimeException {
 
         AturanRetur(String pesan) {
@@ -118,17 +159,21 @@ public class ReturController {
         }
 
         // 2. Aturan status dan batas waktu
-        if ("dibatalkan".equals(status)) {
+        if (STATUS_DIBATALKAN.equalsIgnoreCase(status)) {
             throw new AturanRetur("Transaksi #" + trxId + " sudah dibatalkan, tidak bisa diretur.");
+        }
+        if (waktu == null) {
+            throw new AturanRetur("Waktu transaksi #" + trxId + " tidak valid.");
         }
         LocalDateTime batas = waktu.toLocalDateTime().plusDays(BATAS_HARI);
         if (LocalDateTime.now().isAfter(batas)) {
             throw new AturanRetur("Batas retur " + BATAS_HARI + " hari sudah lewat (batas: "
                     + batas.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + ").");
         }
-        if (subTotal.signum() <= 0) {
+        if (subTotal == null || subTotal.signum() <= 0) {
             throw new AturanRetur("Sub total transaksi #" + trxId + " tidak valid, refund tidak bisa dihitung.");
         }
+        BigDecimal safeGrandTotal = (grandTotal != null) ? grandTotal : BigDecimal.ZERO;
 
         // 3. Item asli transaksi dan jumlah yang sudah pernah diretur
         Map<Long, ItemAsal> asal = new HashMap<>();
@@ -160,6 +205,9 @@ public class ReturController {
         Map<Long, Integer> jumlahBaru = new HashMap<>();
         BigDecimal nilaiBarang = BigDecimal.ZERO;
         for (ItemRetur r : permintaan) {
+            if (r == null) {
+                throw new AturanRetur("Data item retur tidak valid.");
+            }
             ItemAsal item = asal.get(r.transactionItemId());
             if (item == null) {
                 throw new AturanRetur("Item #" + r.transactionItemId()
@@ -177,11 +225,12 @@ public class ReturController {
                         + " harus 1 sampai " + sisa + ".");
             }
             jumlahBaru.put(r.transactionItemId(), r.jumlah());
-            nilaiBarang = nilaiBarang.add(item.harga().multiply(BigDecimal.valueOf(r.jumlah())));
+            BigDecimal hargaSatuan = (item.harga() != null) ? item.harga() : BigDecimal.ZERO;
+            nilaiBarang = nilaiBarang.add(hargaSatuan.multiply(BigDecimal.valueOf(r.jumlah())));
         }
 
         // 5. Refund proporsional terhadap yang benar-benar dibayar (termasuk pajak dan diskon)
-        BigDecimal refund = nilaiBarang.multiply(grandTotal).divide(subTotal, 2, RoundingMode.HALF_UP);
+        BigDecimal refund = nilaiBarang.multiply(safeGrandTotal).divide(subTotal, 2, RoundingMode.HALF_UP);
 
         // 6. Simpan header retur
         long returId;
@@ -202,8 +251,7 @@ public class ReturController {
 
         // 7. Simpan item retur, dan kembalikan stok untuk barang yang kondisinya baik
         try (PreparedStatement insItem = c.prepareStatement(
-                "INSERT INTO return_items (return_id, transaction_item_id, jumlah) VALUES (?, ?, ?)");
-                PreparedStatement stok = c.prepareStatement(
+                "INSERT INTO return_items (return_id, transaction_item_id, jumlah) VALUES (?, ?, ?)"); PreparedStatement stok = c.prepareStatement(
                         "UPDATE products SET stok = stok + ? WHERE id = ?")) {
             for (ItemRetur r : permintaan) {
                 insItem.setLong(1, returId);
@@ -228,7 +276,7 @@ public class ReturController {
                 break;
             }
         }
-        String statusBaru = semuaKembali ? "dibatalkan" : "refund";
+        String statusBaru = semuaKembali ? STATUS_DIBATALKAN : STATUS_REFUND;
         try (PreparedStatement ps = c.prepareStatement("UPDATE transactions SET status = ? WHERE id = ?")) {
             ps.setString(1, statusBaru);
             ps.setLong(2, trxId);
@@ -245,12 +293,12 @@ public class ReturController {
                 voucherKembali = ps.executeUpdate() > 0;
             }
         }
-        
+
         NumberFormat nfRefund = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID"));
         nfRefund.setMaximumFractionDigits(0);
         nfRefund.setRoundingMode(RoundingMode.HALF_UP);
         String refundFormatted = nfRefund.format(refund == null ? BigDecimal.ZERO : refund);
-        
+
         String pesan = "Retur #" + returId + " tersimpan. Total refund: Rp. " + refundFormatted
                 + ". Status transaksi: " + statusBaru + "."
                 + (voucherKembali ? " Voucher dikembalikan." : "");
