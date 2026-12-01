@@ -4,17 +4,27 @@
  */
 package Controller;
 
+import Model.customers;
+import Model.interfaces.customerInterface;
 import Model.interfaces.productInterface;
 import Model.interfaces.transaction_itemInterface;
 import Model.interfaces.transactionsInterface;
+import Model.interfaces.vouchersInterface;
 import Model.products;
 import Model.transaction_items;
 import Model.transactions;
 import Model.vouchers;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.SQLException;
+import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.List;
+import java.util.Locale;
+import utils.GenerateRandomKode;
+import utils.Luhn;
+import utils.voucher;
 
 /**
  *
@@ -22,22 +32,170 @@ import java.util.List;
  */
 public class TransaksiController {
 
+    public static final BigDecimal PERSEN_DISKON_VOUCHER = new BigDecimal("10");
+    private static final BigDecimal TARIF_PAJAK = new BigDecimal("0.11");
+
     public record ItemKeranjangInput(
             String kodeBarang,
             String namaBarang,
             int qty,
             String satuan,
             BigDecimal hargaSatuan
-    ) {}
+            ) {}
 
     public record HasilSimpanTransaksi(
             boolean berhasil,
             String pesan,
             long transactionId
-    ) {}
+            ) {}
+
+    public record HasilCekVoucherMember(
+            boolean ditemukan,
+            boolean berhakVoucher,
+            String pesan,
+            customerInterface customer,
+            Integer voucherId,
+            String kodeVoucher,
+            LocalDate berlakuSampai,
+            BigDecimal persenDiskon
+            ) {}
+
+    public record RingkasanBelanja(
+            BigDecimal subTotal,
+            BigDecimal diskonVoucher,
+            BigDecimal pajak,
+            BigDecimal grandTotal
+            ) {}
+
+    private record ItemTervalidasi(
+            int productId,
+            ItemKeranjangInput input
+            ) {}
 
     public productInterface cariProdukByNomor(String nomor) throws SQLException {
         return new products().getProductByNumber(nomor);
+    }
+
+    public BigDecimal parseNominalUang(Object rawValue) {
+        if (rawValue == null) {
+            return BigDecimal.ZERO;
+        }
+        String clean = rawValue.toString().replaceAll("[^0-9]", "");
+        return clean.isEmpty() ? BigDecimal.ZERO : new BigDecimal(clean);
+    }
+
+    public BigDecimal hitungDiskonVoucher(BigDecimal subTotal, BigDecimal persenDiskon) {
+        if (subTotal == null || subTotal.signum() <= 0 || persenDiskon == null || persenDiskon.signum() <= 0) {
+            return BigDecimal.ZERO;
+        }
+        return subTotal.multiply(persenDiskon)
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+    }
+
+    public RingkasanBelanja hitungRingkasanBelanja(
+            Iterable<Object> daftarTotalBaris,
+            BigDecimal persenDiskonAktif
+    ) {
+        BigDecimal subTotal = BigDecimal.ZERO;
+        if (daftarTotalBaris != null) {
+            for (Object valTotal : daftarTotalBaris) {
+                subTotal = subTotal.add(parseNominalUang(valTotal));
+            }
+        }
+
+        BigDecimal diskonVoucher = (persenDiskonAktif != null && persenDiskonAktif.signum() > 0)
+                ? hitungDiskonVoucher(subTotal, persenDiskonAktif)
+                : BigDecimal.ZERO;
+
+        BigDecimal pajak = subTotal.multiply(TARIF_PAJAK)
+                .setScale(0, RoundingMode.HALF_UP);
+
+        BigDecimal grandTotal = subTotal.add(pajak).subtract(diskonVoucher);
+        if (grandTotal.compareTo(BigDecimal.ZERO) < 0) {
+            grandTotal = BigDecimal.ZERO;
+        }
+
+        return new RingkasanBelanja(subTotal, diskonVoucher, pajak, grandTotal);
+    }
+
+    public HasilCekVoucherMember cekCustomerDanVoucher(int idMember, LocalDate tanggalTransaksi) {
+        customerInterface cust = new customers().getCustomerById(idMember);
+        if (cust == null) {
+            return new HasilCekVoucherMember(
+                    false,
+                    false,
+                    "Member dengan ID '" + idMember + "' tidak ditemukan!",
+                    null,
+                    null,
+                    "",
+                    null,
+                    BigDecimal.ZERO
+            );
+        }
+
+        LocalDate hariIni = tanggalTransaksi != null ? tanggalTransaksi : LocalDate.now();
+        voucher validatorVoucher = new voucher();
+        boolean valid = cust.tanggal_lahir != null
+                && validatorVoucher.checkIsValidDate(hariIni, cust.tanggal_lahir);
+
+        if (!valid) {
+            return new HasilCekVoucherMember(
+                    true,
+                    false,
+                    "Pelanggan tidak sedang dalam masa berlaku voucher ulang tahun.",
+                    cust,
+                    null,
+                    "",
+                    null,
+                    BigDecimal.ZERO
+            );
+        }
+
+        int bulan = cust.tanggal_lahir.getMonthValue();
+        int hari = cust.tanggal_lahir.getDayOfMonth();
+        if (bulan == 2 && hari == 29 && !Year.of(hariIni.getYear()).isLeap()) {
+            hari = 28;
+        }
+        LocalDate batasAwal = LocalDate.of(hariIni.getYear(), bulan, hari);
+        LocalDate batasAkhir = batasAwal.plusDays(validatorVoucher.extensionDays);
+
+        vouchers voucherModel = new vouchers();
+        vouchersInterface voucherAktif = voucherModel.getVoucherAktifByCustomer(cust.id, hariIni);
+
+        // Di dalam cekCustomerDanVoucher(...) pada Controller/TransaksiController.java:
+        String kode;
+        BigDecimal persen = PERSEN_DISKON_VOUCHER; // Fix 10%
+        if (voucherAktif != null && voucherAktif.kode != null && !voucherAktif.kode.isBlank()) {
+            kode = voucherAktif.kode.trim();
+        } else {
+            kode = buatKodeVoucher();
+            voucherModel.add(new vouchersInterface(
+                    cust.id,
+                    kode,
+                    "ulang_tahun",
+                    persen,
+                    batasAwal,
+                    batasAkhir,
+                    "aktif"
+            ));
+            voucherAktif = voucherModel.getVoucherAktifByCustomer(cust.id, hariIni);
+        }
+
+        Integer idVoucher = (voucherAktif != null) ? voucherAktif.id : null;
+        LocalDate exp = (voucherAktif != null && voucherAktif.berlaku_sampai != null)
+                ? voucherAktif.berlaku_sampai
+                : batasAkhir;
+
+        return new HasilCekVoucherMember(
+                true,
+                true,
+                "Voucher ulang tahun aktif.",
+                cust,
+                idVoucher,
+                kode,
+                exp,
+                persen
+        );
     }
 
     public HasilSimpanTransaksi simpanTransaksi(
@@ -45,22 +203,61 @@ public class TransaksiController {
             List<ItemKeranjangInput> items
     ) {
         try {
+            if (trx == null) {
+                return new HasilSimpanTransaksi(false, "Data transaksi tidak valid!", -1);
+            }
+            if (items == null || items.isEmpty()) {
+                return new HasilSimpanTransaksi(false, "Keranjang belanja masih kosong!", -1);
+            }
+
+            products prodModel = new products();
+            java.util.List<ItemTervalidasi> daftarValid = new java.util.ArrayList<>();
+
+            // 1. Validasi seluruh item & stok sebelum menyimpan header transaksi
+            for (ItemKeranjangInput in : items) {
+                if (in == null || in.qty() <= 0) {
+                    return new HasilSimpanTransaksi(
+                            false,
+                            "Jumlah (qty) barang tidak valid untuk kode: " + (in != null ? in.kodeBarang() : "-"),
+                            -1
+                    );
+                }
+
+                productInterface prod = prodModel.getProductByNumber(in.kodeBarang());
+                if (prod == null || prod.id == null) {
+                    return new HasilSimpanTransaksi(
+                            false,
+                            "Produk dengan kode '" + in.kodeBarang() + "' tidak ditemukan di database!",
+                            -1
+                    );
+                }
+
+                int sisaStok = (prod.stok != null) ? prod.stok : 0;
+                if (sisaStok < in.qty()) {
+                    return new HasilSimpanTransaksi(
+                            false,
+                            "Stok tidak cukup untuk '" + in.namaBarang() + "' (tersisa: " + sisaStok + ").",
+                            -1
+                    );
+                }
+
+                daftarValid.add(new ItemTervalidasi(prod.id, in));
+            }
+
+            // 2. Simpan header transaksi setelah semua item lolos validasi
             transactions trxModel = new transactions();
             long trxId = trxModel.add(trx);
             if (trxId <= 0) {
                 return new HasilSimpanTransaksi(false, "Gagal menyimpan transaksi ke database!", -1);
             }
 
-            products prodModel = new products();
+            // 3. Simpan item transaksi & kurangi stok
             transaction_items itemModel = new transaction_items();
-
-            for (ItemKeranjangInput in : items) {
-                productInterface prod = prodModel.getProductByNumber(in.kodeBarang());
-                int productId = (prod != null && prod.id != null) ? prod.id : 1;
-
+            for (ItemTervalidasi valid : daftarValid) {
+                ItemKeranjangInput in = valid.input();
                 transaction_itemInterface item = new transaction_itemInterface(
                         trxId,
-                        productId,
+                        valid.productId(),
                         in.kodeBarang(),
                         in.namaBarang(),
                         in.qty(),
@@ -68,7 +265,7 @@ public class TransaksiController {
                         in.hargaSatuan()
                 );
                 itemModel.add(item);
-                prodModel.kurangiStok(productId, in.qty());
+                prodModel.kurangiStok(valid.productId(), in.qty());
             }
 
             if (trx.voucher_id != null) {
@@ -99,4 +296,85 @@ public class TransaksiController {
     public List<transaction_itemInterface> detailItemTransaksi(long transactionId) {
         return new transaction_items().byTransaksi(transactionId);
     }
+
+    public String buatKodeVoucher() {
+        GenerateRandomKode generator = new GenerateRandomKode();
+        Luhn luhn = new Luhn();
+
+        String kodeDasar = generator.generate(4);
+        char checkDigit = luhn.chekSumGenerate(kodeDasar);
+        return kodeDasar + checkDigit;
+    }
+
+    private String formatRupiah(BigDecimal amount) {
+        NumberFormat rupiah = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"));
+        rupiah.setMaximumFractionDigits(0);
+        rupiah.setRoundingMode(RoundingMode.HALF_UP);
+        BigDecimal safe = amount != null ? amount : BigDecimal.ZERO;
+        return rupiah.format(safe);
+    }
+
+    public String buatStruk(
+            long transactionId,
+            String noNota,
+            List<ItemKeranjangInput> items,
+            BigDecimal subTotal,
+            BigDecimal diskonVoucher,
+            BigDecimal pajak11Persen,
+            BigDecimal grandTotal,
+            BigDecimal bayar,
+            BigDecimal kembalian,
+            String kodeVoucher
+    ) {
+        BigDecimal safeSubTotal = subTotal != null ? subTotal : BigDecimal.ZERO;
+        BigDecimal safeDiskon = diskonVoucher != null ? diskonVoucher : BigDecimal.ZERO;
+        BigDecimal safePajak = pajak11Persen != null ? pajak11Persen : BigDecimal.ZERO;
+        BigDecimal safeGrandTotal = grandTotal != null ? grandTotal : BigDecimal.ZERO;
+        BigDecimal safeBayar = bayar != null ? bayar : BigDecimal.ZERO;
+        BigDecimal safeKembalian = kembalian != null ? kembalian : BigDecimal.ZERO;
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("========================================\n");
+        sb.append("            STRUK TRANSAKSI             \n");
+        sb.append("========================================\n");
+        sb.append("ID Trx     : #").append(transactionId).append("\n");
+        sb.append("No. Nota   : ").append((noNota != null && !noNota.isBlank()) ? noNota.trim() : "-").append("\n");
+        sb.append("----------------------------------------\n");
+
+        if (items != null) {
+            for (ItemKeranjangInput item : items) {
+                if (item == null) {
+                    continue;
+                }
+                BigDecimal hargaSatuan = item.hargaSatuan() != null ? item.hargaSatuan() : BigDecimal.ZERO;
+                int qty = Math.max(0, item.qty());
+                String satuan = item.satuan() != null ? item.satuan() : "";
+                String namaBarang = item.namaBarang() != null ? item.namaBarang() : "-";
+
+                BigDecimal totalItem = hargaSatuan.multiply(BigDecimal.valueOf(qty));
+                sb.append(namaBarang).append("\n");
+                sb.append("  ")
+                        .append(qty).append(satuan.isEmpty() ? "" : " " + satuan)
+                        .append(" x ").append(formatRupiah(hargaSatuan))
+                        .append(" = ").append(formatRupiah(totalItem)).append("\n");
+            }
+        }
+
+        sb.append("----------------------------------------\n");
+        sb.append("Sub Total  : ").append(formatRupiah(safeSubTotal)).append("\n");
+        sb.append("Diskon     : ").append(formatRupiah(safeDiskon)).append("\n");
+        sb.append("Pajak (11%): ").append(formatRupiah(safePajak)).append("\n");
+        sb.append("Grand Total: ").append(formatRupiah(safeGrandTotal)).append("\n");
+        sb.append("Bayar      : ").append(formatRupiah(safeBayar)).append("\n");
+        sb.append("Kembalian  : ").append(formatRupiah(safeKembalian)).append("\n");
+
+        if (safeDiskon.signum() > 0 && kodeVoucher != null && !kodeVoucher.isBlank()) {
+            sb.append("----------------------------------------\n");
+            sb.append("Kode Voucher: ").append(kodeVoucher.trim()).append("\n");
+        }
+
+        sb.append("========================================\n");
+        return sb.toString();
+    }
+
 }

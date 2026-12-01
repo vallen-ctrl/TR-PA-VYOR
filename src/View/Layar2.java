@@ -9,13 +9,12 @@ package View;
  * @author ricor
  */
 public class Layar2 extends javax.swing.JFrame {
-    
+
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(Layar2.class.getName());
 
     /**
      * Creates new form Layar2
      */
-    
     public Layar2() {
         initComponents();
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
@@ -26,7 +25,6 @@ public class Layar2 extends javax.swing.JFrame {
     // =========================================================================
     // [MODUL C - UPDATE REAL-TIME CUSTOMER DISPLAY]
     // =========================================================================
-    
     private String formatRupiahAman(Object nilai) {
         if (nilai == null) {
             return "Rp. 0";
@@ -45,17 +43,42 @@ public class Layar2 extends javax.swing.JFrame {
         }
 
         javax.swing.SwingUtilities.invokeLater(() -> {
-            javax.swing.table.DefaultTableModel modelLayar2 =
-                    (javax.swing.table.DefaultTableModel) TabelBelanjaLayar2.getModel();
+            javax.swing.table.DefaultTableModel modelLayar2
+                    = (javax.swing.table.DefaultTableModel) TabelBelanjaLayar2.getModel();
             modelLayar2.setRowCount(0);
 
             int jumlahKolom = modelKasir.getColumnCount();
+            int colNama = modelKasir.findColumn("Nama");
+            if (colNama < 0) {
+                colNama = 1;
+            }
+
+            int colJumlah = modelKasir.findColumn("Jumlah");
+            if (colJumlah < 0) {
+                colJumlah = 2;
+            }
+
+            int colSatuan = modelKasir.findColumn("Satuan");
+            if (colSatuan < 0) {
+                colSatuan = 3;
+            }
+
+            int colNetto = modelKasir.findColumn("Netto");
+            if (colNetto < 0) {
+                colNetto = 5;
+            }
+
+            int colTotal = modelKasir.findColumn("Total");
+            if (colTotal < 0) {
+                colTotal = 6;
+            }
+
             for (int i = 0; i < modelKasir.getRowCount(); i++) {
-                Object nama = jumlahKolom > 1 ? modelKasir.getValueAt(i, 1) : "";
-                Object jumlah = jumlahKolom > 2 ? modelKasir.getValueAt(i, 2) : 0;
-                Object satuan = jumlahKolom > 3 ? modelKasir.getValueAt(i, 3) : "";
-                Object hargaAkhir = jumlahKolom > 6 ? modelKasir.getValueAt(i, 6) : 0;
-                Object total = jumlahKolom > 7 ? modelKasir.getValueAt(i, 7) : 0;
+                Object nama = jumlahKolom > colNama ? modelKasir.getValueAt(i, colNama) : "";
+                Object jumlah = jumlahKolom > colJumlah ? modelKasir.getValueAt(i, colJumlah) : 0;
+                Object satuan = jumlahKolom > colSatuan ? modelKasir.getValueAt(i, colSatuan) : "";
+                Object hargaAkhir = jumlahKolom > colNetto ? modelKasir.getValueAt(i, colNetto) : 0;
+                Object total = jumlahKolom > colTotal ? modelKasir.getValueAt(i, colTotal) : 0;
 
                 modelLayar2.addRow(new Object[]{
                     (i + 1),
@@ -87,8 +110,8 @@ public class Layar2 extends javax.swing.JFrame {
 
     public void resetLayar() {
         javax.swing.SwingUtilities.invokeLater(() -> {
-            javax.swing.table.DefaultTableModel modelLayar2 =
-                    (javax.swing.table.DefaultTableModel) TabelBelanjaLayar2.getModel();
+            javax.swing.table.DefaultTableModel modelLayar2
+                    = (javax.swing.table.DefaultTableModel) TabelBelanjaLayar2.getModel();
             modelLayar2.setRowCount(0);
             LabelTotalBesar.setText("Rp. 0");
             LabelSubTotal.setText("Rp. 0");
@@ -100,7 +123,7 @@ public class Layar2 extends javax.swing.JFrame {
             jLabel16.setText("Terima Kasih Telah Berbelanja!");
         });
     }
-    
+
     public void tutupLayar() {
         javax.swing.SwingUtilities.invokeLater(() -> {
             resetLayar();

@@ -4,10 +4,28 @@
  */
 package View;
 
+import Controller.TransaksiController.HasilCekVoucherMember;
+import Controller.TransaksiController.HasilSimpanTransaksi;
+import Controller.TransaksiController.ItemKeranjangInput;
+import Controller.TransaksiController.RingkasanBelanja;
+import Model.interfaces.productInterface;
+import Model.interfaces.transactionsInterface;
+import java.awt.Color;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import java.awt.Color;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.table.DefaultTableModel;
 import utils.TimeNow;
 
 /**
@@ -25,7 +43,7 @@ public class Transaksi extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(Transaksi.class.getName());
     private TimeNow TIME;
     private final Controller.TransaksiController transaksiController = new Controller.TransaksiController();
-    
+
 //  Variabel penampung perhitungan transaksi
     private BigDecimal subTotal = BigDecimal.ZERO;
     private BigDecimal pajak = BigDecimal.ZERO;
@@ -33,8 +51,9 @@ public class Transaksi extends javax.swing.JFrame {
     private Layar2 layarPembeli;
     private Integer activeCustomerId = null;
     private Integer activeVoucherId = null;
+    private BigDecimal persenDiskonAktif = BigDecimal.ZERO;
     private BigDecimal activeDiskonVoucher = BigDecimal.ZERO;
-    
+
     private void SetMetodePembayaran(boolean isTunai) {
         this.isTunai = isTunai;
 
@@ -46,30 +65,34 @@ public class Transaksi extends javax.swing.JFrame {
             this.ButtonSetQris.setBackground(Color.decode(HexSelected));
         }
     }
-    
-    private void toProduk() {
-        produk next = new produk();
-        next.setLocation(this.getLocation());
-        next.setSize(this.getSize());
-        next.setVisible(true);
 
+    private void tutupLayarPendukung() {
         if (this.layarPembeli != null) {
             this.layarPembeli.tutupLayar();
             this.layarPembeli = null;
         }
 
         for (java.awt.Window w : java.awt.Window.getWindows()) {
-            if (w instanceof Layar2 && w.isDisplayable()) {
-                w.dispose();
+            if (w instanceof Layar2 l2 && l2.isDisplayable()) {
+                l2.tutupLayar();
+                l2.dispose();
             }
         }
 
         if (this.TIME != null) {
             this.TIME.stopTime();
         }
+    }
+
+    private void toProduk() {
+        produk next = new produk();
+        next.setLocation(this.getLocation());
+        next.setSize(this.getSize());
+        next.setVisible(true);
+        tutupLayarPendukung();
         this.dispose();
     }
-    
+
     private void mulaiJam() {
         this.TIME.startTime(this.TextDateTimeNow, this.TextDayNow);
     }
@@ -83,19 +106,20 @@ public class Transaksi extends javax.swing.JFrame {
         System.out.println("Nilai -> " + formatUang(this.JumlahDibayar));
         this.InputTextUangBayar.setText(formatUang(this.JumlahDibayar));
     }
-    
-    private void lakukanPembayaran(){
+
+    private void lakukanPembayaran() {
         this.ButtonBayarSekarang.doClick();
     }
-    
-    private void toRiwayatTransaksi(){
+
+    private void toRiwayatTransaksi() {
         RiwayatTransaksi next = new RiwayatTransaksi();
         next.setSize(this.getSize());
         next.setLocation(this.getLocation());
         next.setVisible(true);
+        tutupLayarPendukung();
         this.dispose();
     }
-    
+
     private void setupShortcut() {
         javax.swing.KeyStroke enterKey = javax.swing.KeyStroke.getKeyStroke(
                 java.awt.event.KeyEvent.VK_ENTER, 0);
@@ -115,7 +139,7 @@ public class Transaksi extends javax.swing.JFrame {
         );
 
         this.getRootPane().registerKeyboardAction(
-                e -> new RiwayatTransaksi().setVisible(true),
+                e -> this.toRiwayatTransaksi(),
                 f1Key,
                 javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
         );
@@ -127,7 +151,7 @@ public class Transaksi extends javax.swing.JFrame {
         );
 
         this.getRootPane().registerKeyboardAction(
-                e -> new RiwayatTransaksi().setVisible(true),
+                e -> this.toRiwayatTransaksi(),
                 f4Key,
                 javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
         );
@@ -139,52 +163,127 @@ public class Transaksi extends javax.swing.JFrame {
         );
     }
 
+    private void resetInfoMember() {
+        this.activeCustomerId = null;
+        this.activeVoucherId = null;
+        this.persenDiskonAktif = BigDecimal.ZERO;
+        this.activeDiskonVoucher = BigDecimal.ZERO;
+        this.InputTextVoucerKode.setText("");
+        this.TextResultName.setText("-");
+        this.TextResultTanggalLahir.setText("-");
+        this.TextResultNomorHp.setText("-");
+        this.TextResultExpierd.setText("-");
+        if (this.ResultDiskonVoucher != null) {
+            this.ResultDiskonVoucher.setText("-Rp. 0");
+        }
+    }
+
+    private void cariCustomerDanVoucher() {
+        String rawId = this.InputTextIdMember.getText().trim().replaceAll("[^0-9]", "");
+        if (rawId.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Masukkan ID member terlebih dahulu!",
+                    "Peringatan",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            this.InputTextIdMember.requestFocusInWindow();
+            return;
+        }
+
+        int idMember = Integer.parseInt(rawId);
+        HasilCekVoucherMember hasil = transaksiController.cekCustomerDanVoucher(idMember, LocalDate.now());
+
+        if (!hasil.ditemukan()) {
+            resetInfoMember();
+            this.hitungTotalBelanja();
+            JOptionPane.showMessageDialog(
+                    this,
+                    hasil.pesan(),
+                    "Data Tidak Ditemukan",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        this.activeCustomerId = hasil.customer().id;
+        this.TextResultName.setText(hasil.customer().nama);
+        this.TextResultTanggalLahir.setText(
+                hasil.customer().tanggal_lahir != null ? hasil.customer().tanggal_lahir.toString() : "-"
+        );
+        this.TextResultNomorHp.setText(hasil.customer().nomorHp != null ? hasil.customer().nomorHp : "-");
+
+        if (hasil.berhakVoucher()) {
+            this.activeVoucherId = hasil.voucherId();
+            this.persenDiskonAktif = hasil.persenDiskon();
+            this.InputTextVoucerKode.setText(hasil.kodeVoucher());
+            this.TextResultExpierd.setText(
+                    hasil.berlakuSampai() != null ? hasil.berlakuSampai().toString() : "-"
+            );
+        } else {
+            this.activeVoucherId = null;
+            this.persenDiskonAktif = BigDecimal.ZERO;
+            this.activeDiskonVoucher = BigDecimal.ZERO;
+            this.InputTextVoucerKode.setText("");
+            this.TextResultExpierd.setText("Tidak berlaku");
+        }
+
+        this.hitungTotalBelanja();
+    }
 
     // =========================================================================
-    // PEMBAYARAN, QRIS, & KALKULASI TOTAL]
-    // Catatan: Pastikan kolom ke-8 (indeks 7) pada JTable 'Tabel'
-    // selalu berisi nilai Total harga per baris agar kalkulasi berjalan otomatis.
+    // PEMBAYARAN, QRIS, & KALKULASI TOTAL
+    // Catatan: Perhitungan ringkasan belanja didelegasikan ke TransaksiController.
     // =========================================================================
-
     /**
      * Menghitung Sub Total dari seluruh baris di JTable, menambahkan Pajak 11%,
-     * dan memperbarui tampilan Grand Total di panel kiri bawah maupun kanan atas.
+     * menerapkan diskon aktif jika ada, dan memperbarui tampilan ringkasan.
      */
-    
     public void hitungTotalBelanja() {
-        javax.swing.table.DefaultTableModel model = (javax.swing.table.DefaultTableModel) Tabel.getModel();
-        subTotal = BigDecimal.ZERO;
+        DefaultTableModel model = (DefaultTableModel) Tabel.getModel();
 
+        int colTotal = model.findColumn("Total");
+        if (colTotal < 0) {
+            colTotal = model.getColumnCount() - 1;
+        }
+
+        List<Object> nilaiTotalBaris = new ArrayList<>();
         for (int i = 0; i < model.getRowCount(); i++) {
-            Object valTotal = model.getValueAt(i, 7); // Kolom indeks 7 = "Total"
-            if (valTotal != null) {
-                String clean = valTotal.toString().replaceAll("[^0-9]", "");
-                if (!clean.isEmpty()) {
-                    subTotal = subTotal.add(new BigDecimal(clean));
-                }
+            nilaiTotalBaris.add(model.getValueAt(i, colTotal));
+        }
+
+        RingkasanBelanja ringkasan
+                = transaksiController.hitungRingkasanBelanja(nilaiTotalBaris, this.persenDiskonAktif);
+
+        this.subTotal = ringkasan.subTotal();
+        this.activeDiskonVoucher = ringkasan.diskonVoucher();
+        this.pajak = ringkasan.pajak();
+        this.grandTotal = ringkasan.grandTotal();
+
+        // Update label ringkasan di panel kiri bawah
+        TextResultSubTotal.setText(formatUang(this.subTotal));
+        TextResultPajak.setText(formatUang(this.pajak));
+        jLabel40.setText(formatUang(this.grandTotal));
+
+        if (ResultDiskonVoucher != null) {
+            if (this.activeDiskonVoucher.signum() > 0) {
+                ResultDiskonVoucher.setText("-" + formatUang(this.activeDiskonVoucher));
+            } else {
+                ResultDiskonVoucher.setText("-Rp. 0");
             }
         }
 
-        // Hitung Pajak 11% (pembulatan ke atas/terdekat) dan Grand Total
-        pajak = subTotal.multiply(new BigDecimal("0.11")).setScale(0, java.math.RoundingMode.HALF_UP);
-        grandTotal = subTotal.add(pajak);
-
-        // Update label ringkasan di panel kiri bawah
-        TextResultSubTotal.setText(formatUang(subTotal));
-        TextResultPajak.setText(formatUang(pajak));
-        jLabel40.setText(formatUang(grandTotal));
-
         // Update tampilan angka besar di kanan atas (tanpa prefix "Rp. " karena sudah ada di jLabel19)
         this.nf.setMaximumFractionDigits(0);
-        TextGrandTotal.setText(this.nf.format(grandTotal));
+        TextGrandTotal.setText(this.nf.format(this.grandTotal));
         if (this.layarPembeli != null) {
-         this.layarPembeli.updateKeranjang(
-                 model,
-                 formatUang(subTotal),
-                 formatUang(pajak),
-                 formatUang(grandTotal)
-         );
-     }
+            this.layarPembeli.updateKeranjang(
+                    model,
+                    formatUang(this.subTotal),
+                    formatUang(this.pajak),
+                    formatUang(this.grandTotal)
+            );
+        }
     }
 
     /**
@@ -192,34 +291,34 @@ public class Transaksi extends javax.swing.JFrame {
      * setelah transaksi selesai disimpan.
      */
     private void resetTransaksi() {
-        javax.swing.table.DefaultTableModel model = (javax.swing.table.DefaultTableModel) Tabel.getModel();
+        DefaultTableModel model = (DefaultTableModel) Tabel.getModel();
         model.setRowCount(0);
         this.JumlahDibayar = BigDecimal.ZERO;
         this.renderUang();
         this.InputTextIdMember.setText("");
-        this.InputTextVoucerKode.setText("");
+        resetInfoMember();
         this.hitungTotalBelanja();
-        
+
         Layar2 targetLayar2 = dapatkanLayarPembeli(false);
-        if (targetLayar2 != null && targetLayar2.isDisplayable()){
+        if (targetLayar2 != null && targetLayar2.isDisplayable()) {
             targetLayar2.resetLayar();
         }
     }
 
     /**
-     * Memvalidasi metode pembayaran yang dipilih kasir (Cash atau QRIS)
-     * saat tombol "Bayar Sekarang" atau tombol Enter ditekan.
+     * Memvalidasi metode pembayaran yang dipilih kasir (Cash atau QRIS) saat
+     * tombol "Bayar Sekarang" atau tombol Enter ditekan.
      */
     private void prosesBayarSekarang() {
         if (grandTotal.compareTo(BigDecimal.ZERO) <= 0) {
-            javax.swing.JOptionPane.showMessageDialog(this, "Keranjang belanja masih kosong!", "Peringatan", javax.swing.JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Keranjang belanja masih kosong!", "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         if (this.isTunai) {
             // Alur Pembayaran Tunai (Cash)
             if (JumlahDibayar.compareTo(grandTotal) < 0) {
-                javax.swing.JOptionPane.showMessageDialog(this, "Uang yang dibayarkan kurang dari Grand Total!", "Pembayaran Gagal", javax.swing.JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Uang yang dibayarkan kurang dari Grand Total!", "Pembayaran Gagal", JOptionPane.ERROR_MESSAGE);
                 return;
             }
             BigDecimal kembalian = JumlahDibayar.subtract(grandTotal);
@@ -231,33 +330,32 @@ public class Transaksi extends javax.swing.JFrame {
     }
 
     /**
-     * Menampilkan popup simulasi QRIS dengan kode unik, countdown timer 15 menit,
-     * serta tombol simulasi status pembayaran (Berhasil / Gagal).
+     * Menampilkan popup simulasi QRIS dengan kode unik, countdown timer 15
+     * menit, serta tombol simulasi status pembayaran (Berhasil / Gagal).
      */
-    
     private void tampilkanDialogQris() {
-        javax.swing.JDialog dialogQris = new javax.swing.JDialog(this, "Pembayaran QRIS", true);
+        JDialog dialogQris = new JDialog(this, "Pembayaran QRIS", true);
         dialogQris.setSize(380, 450);
         dialogQris.setLocationRelativeTo(this);
         dialogQris.setLayout(new java.awt.BorderLayout(10, 10));
 
         String kodeQrisUnik = "QRIS-" + System.currentTimeMillis();
-        javax.swing.JLabel lblHeader = new javax.swing.JLabel(
-            "<html><center><h3>Scan QRIS untuk Membayar</h3>" +
-            "Total Tagihan: <b>" + formatUang(grandTotal) + "</b><br>" +
-            "ID Transaksi: " + kodeQrisUnik + "</center></html>",
-            javax.swing.SwingConstants.CENTER
+        JLabel lblHeader = new JLabel(
+                "<html><center><h3>Scan QRIS untuk Membayar</h3>"
+                + "Total Tagihan: <b>" + formatUang(grandTotal) + "</b><br>"
+                + "ID Transaksi: " + kodeQrisUnik + "</center></html>",
+                javax.swing.SwingConstants.CENTER
         );
 
         // Placeholder visual kode QR unik
-        javax.swing.JLabel lblQrBox = new javax.swing.JLabel(
-            "<html><center><b>[ KODE QR UNIK ]</b><br><br>" + kodeQrisUnik + "</center></html>",
-            javax.swing.SwingConstants.CENTER
+        JLabel lblQrBox = new JLabel(
+                "<html><center><b>[ KODE QR UNIK ]</b><br><br>" + kodeQrisUnik + "</center></html>",
+                javax.swing.SwingConstants.CENTER
         );
         lblQrBox.setBorder(javax.swing.BorderFactory.createLineBorder(Color.BLACK, 2));
 
         // Timer mundur 15 menit (900 detik)
-        javax.swing.JLabel lblTimer = new javax.swing.JLabel("Batas Waktu: 15:00", javax.swing.SwingConstants.CENTER);
+        JLabel lblTimer = new JLabel("Batas Waktu: 15:00", javax.swing.SwingConstants.CENTER);
         lblTimer.setFont(new java.awt.Font("Liberation Sans", java.awt.Font.BOLD, 16));
         lblTimer.setForeground(Color.RED);
 
@@ -269,14 +367,14 @@ public class Transaksi extends javax.swing.JFrame {
             lblTimer.setText(String.format("Batas Waktu: %02d:%02d", menit, detik));
             if (sisaDetik[0] <= 0) {
                 ((javax.swing.Timer) e.getSource()).stop();
-                javax.swing.JOptionPane.showMessageDialog(dialogQris, "Waktu pembayaran QRIS habis (Expired)!", "Timeout", javax.swing.JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(dialogQris, "Waktu pembayaran QRIS habis (Expired)!", "Timeout", JOptionPane.ERROR_MESSAGE);
                 dialogQris.dispose();
             }
         });
         countdown.start();
 
         // Tombol simulasi untuk demo kasir
-        javax.swing.JPanel panelTombol = new javax.swing.JPanel(new java.awt.GridLayout(1, 2, 10, 0));
+        JPanel panelTombol = new JPanel(new java.awt.GridLayout(1, 2, 10, 0));
         javax.swing.JButton btnBerhasil = new javax.swing.JButton("Simulasi Berhasil");
         javax.swing.JButton btnGagal = new javax.swing.JButton("Simulasi Gagal");
 
@@ -289,13 +387,13 @@ public class Transaksi extends javax.swing.JFrame {
         btnGagal.addActionListener(e -> {
             countdown.stop();
             dialogQris.dispose();
-            javax.swing.JOptionPane.showMessageDialog(this, "Pembayaran QRIS gagal atau dibatalkan.", "QRIS Gagal", javax.swing.JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Pembayaran QRIS gagal atau dibatalkan.", "QRIS Gagal", JOptionPane.ERROR_MESSAGE);
         });
 
         panelTombol.add(btnBerhasil);
         panelTombol.add(btnGagal);
 
-        javax.swing.JPanel panelTengah = new javax.swing.JPanel(new java.awt.BorderLayout(5, 5));
+        JPanel panelTengah = new JPanel(new java.awt.BorderLayout(5, 5));
         panelTengah.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 20, 10, 20));
         panelTengah.add(lblQrBox, java.awt.BorderLayout.CENTER);
         panelTengah.add(lblTimer, java.awt.BorderLayout.SOUTH);
@@ -306,25 +404,40 @@ public class Transaksi extends javax.swing.JFrame {
         dialogQris.setVisible(true);
     }
 
+    private void tampilkanDialogStruk(String noNota, String teksStruk) {
+        JTextArea areaStruk = new JTextArea(teksStruk, 22, 42);
+        areaStruk.setEditable(false);
+        areaStruk.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 12));
+
+        JOptionPane.showMessageDialog(
+                this,
+                new JScrollPane(areaStruk),
+                "Struk Transaksi - " + noNota,
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+
     /**
-     * Menyelesaikan transaksi setelah pembayaran valid:
-     * 1. Simpan data ke tabel 'transactions' & 'transaction_items' (Modul C)
-     * 2. Kurangi stok produk di database (Integrasi Modul A)
-     * 3. Tandai voucher sebagai terpakai jika menggunakan voucher (Integrasi Modul B)
+     * Menyelesaikan transaksi setelah pembayaran valid: 1. Simpan data ke tabel
+     * 'transactions' & 'transaction_items' 2. Kurangi stok produk di database
+     * 3. Tandai voucher sebagai terpakai jika menggunakan voucher
      */
     private void selesaikanTransaksi(String metode, BigDecimal bayar, BigDecimal kembalian) {
-        javax.swing.table.DefaultTableModel model = (javax.swing.table.DefaultTableModel) Tabel.getModel();
-        if (model.getRowCount() == 0) return;
+        DefaultTableModel model = (DefaultTableModel) Tabel.getModel();
+        if (model.getRowCount() == 0) {
+            return;
+        }
 
         try {
             // Ambil ID member jika kasir mengetikkan ID angka di kotak Id Member
             String teksMember = this.InputTextIdMember.getText().trim().replaceAll("[^0-9]", "");
-            if (!teksMember.isEmpty() && this.activeCustomerId == null) {
-                this.activeCustomerId = Integer.parseInt(teksMember);
+            Integer customerIdFinal = this.activeCustomerId;
+            if (!teksMember.isEmpty() && customerIdFinal == null) {
+                customerIdFinal = Integer.parseInt(teksMember);
             }
 
-            Model.interfaces.transactionsInterface trx = new Model.interfaces.transactionsInterface(
-                    this.activeCustomerId,
+            transactionsInterface trx = new transactionsInterface(
+                    customerIdFinal,
                     this.activeVoucherId,
                     this.subTotal,
                     this.activeDiskonVoucher,
@@ -335,34 +448,37 @@ public class Transaksi extends javax.swing.JFrame {
                     kembalian,
                     "selesai"
             );
-            trx.kode = "TRX-" + java.time.LocalDateTime.now()
-                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+            trx.kode = "TRX-" + LocalDateTime.now()
+                    .format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
 
-            java.util.List<Controller.TransaksiController.ItemKeranjangInput> daftarItem = new java.util.ArrayList<>();
+            int colNetto = model.findColumn("Netto");
+            if (colNetto < 0) {
+                colNetto = 5;
+            }
+
+            List<ItemKeranjangInput> daftarItem = new ArrayList<>();
             for (int i = 0; i < model.getRowCount(); i++) {
-                String kodeBarang = model.getValueAt(i, 0).toString();
-                String namaBarang = model.getValueAt(i, 1).toString();
-                int qty = Integer.parseInt(model.getValueAt(i, 2).toString());
-                String satuan = model.getValueAt(i, 3).toString();
+                String kodeBarang = String.valueOf(model.getValueAt(i, 0));
+                String namaBarang = String.valueOf(model.getValueAt(i, 1));
+                int qty = Integer.parseInt(
+                        String.valueOf(model.getValueAt(i, 2)).trim().replaceAll("[^0-9]", "")
+                );
+                String satuan = String.valueOf(model.getValueAt(i, 3));
+                BigDecimal hargaSatuan = transaksiController.parseNominalUang(model.getValueAt(i, colNetto));
 
-                // Kolom indeks 6 = "Netto" (harga satuan setelah diskon item)
-                String cleanHarga = model.getValueAt(i, 6).toString().replaceAll("[^0-9]", "");
-                BigDecimal hargaSatuan = cleanHarga.isEmpty() ? BigDecimal.ZERO : new BigDecimal(cleanHarga);
-
-                daftarItem.add(new Controller.TransaksiController.ItemKeranjangInput(
+                daftarItem.add(new ItemKeranjangInput(
                         kodeBarang, namaBarang, qty, satuan, hargaSatuan
                 ));
             }
 
-            Controller.TransaksiController.HasilSimpanTransaksi hasil =
-                    transaksiController.simpanTransaksi(trx, daftarItem);
+            HasilSimpanTransaksi hasil = transaksiController.simpanTransaksi(trx, daftarItem);
 
             if (!hasil.berhasil()) {
-                javax.swing.JOptionPane.showMessageDialog(
+                JOptionPane.showMessageDialog(
                         this,
                         hasil.pesan(),
                         "Error",
-                        javax.swing.JOptionPane.ERROR_MESSAGE
+                        JOptionPane.ERROR_MESSAGE
                 );
                 return;
             }
@@ -377,6 +493,31 @@ public class Transaksi extends javax.swing.JFrame {
                 );
             }
 
+            BigDecimal diskonTransaksi = (this.activeDiskonVoucher != null && this.activeDiskonVoucher.signum() > 0)
+                    ? this.activeDiskonVoucher
+                    : BigDecimal.ZERO;
+
+            String kodeVoucherStruk = null;
+            if (diskonTransaksi.signum() > 0) {
+                String inputKode = (this.InputTextVoucerKode != null) ? this.InputTextVoucerKode.getText().trim() : "";
+                kodeVoucherStruk = !inputKode.isEmpty() ? inputKode : transaksiController.buatKodeVoucher();
+            }
+
+            String teksStruk = transaksiController.buatStruk(
+                    hasil.transactionId(),
+                    trx.kode,
+                    daftarItem,
+                    this.subTotal,
+                    diskonTransaksi,
+                    this.pajak,
+                    this.grandTotal,
+                    bayar,
+                    kembalian,
+                    kodeVoucherStruk
+            );
+
+            tampilkanDialogStruk(trx.kode, teksStruk);
+
             String pesan = "Transaksi Berhasil Disimpan!\n"
                     + "No. Nota: " + trx.kode + "\n"
                     + "Metode: " + metode + "\n"
@@ -384,26 +525,23 @@ public class Transaksi extends javax.swing.JFrame {
                     + "Dibayar: " + formatUang(bayar) + "\n"
                     + "Kembalian: " + formatUang(kembalian);
 
-            javax.swing.JOptionPane.showMessageDialog(this, pesan, "Sukses", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, pesan, "Sukses", JOptionPane.INFORMATION_MESSAGE);
 
-            this.activeCustomerId = null;
-            this.activeVoucherId = null;
-            this.activeDiskonVoucher = BigDecimal.ZERO;
             resetTransaksi();
             if (this.layarPembeli != null) {
                 this.layarPembeli.resetLayar();
             }
 
         } catch (Exception ex) {
-            javax.swing.JOptionPane.showMessageDialog(
+            JOptionPane.showMessageDialog(
                     this,
                     "Error menyimpan transaksi: " + ex.getMessage(),
                     "Database Error",
-                    javax.swing.JOptionPane.ERROR_MESSAGE
+                    JOptionPane.ERROR_MESSAGE
             );
         }
     }
-    
+
     private Layar2 dapatkanLayarPembeli(boolean tampilkanJikaBelum) {
         if (tampilkanJikaBelum && (layarPembeli == null || !layarPembeli.isDisplayable())) {
             layarPembeli = new Layar2();
@@ -412,8 +550,7 @@ public class Transaksi extends javax.swing.JFrame {
             if (!layarPembeli.isVisible()) {
                 layarPembeli.setVisible(true);
             }
-            javax.swing.table.DefaultTableModel model =
-                    (javax.swing.table.DefaultTableModel) Tabel.getModel();
+            DefaultTableModel model = (DefaultTableModel) Tabel.getModel();
             layarPembeli.updateKeranjang(
                     model,
                     formatUang(subTotal),
@@ -423,8 +560,7 @@ public class Transaksi extends javax.swing.JFrame {
         }
         return layarPembeli;
     }
-    
-    
+
     private void bukaLayar2() {
         Layar2 target = dapatkanLayarPembeli(true);
         if (target != null) {
@@ -432,17 +568,17 @@ public class Transaksi extends javax.swing.JFrame {
             target.requestFocus();
         }
     }
-    
+
     private void tambahBarangKeTabel() {
         String kodeInput = this.kodeBarang.getText().trim();
         String qtyText = this.jumlahBarang.getText().trim().replaceAll("[^0-9]", "");
 
         if (kodeInput.isEmpty()) {
-            javax.swing.JOptionPane.showMessageDialog(
+            JOptionPane.showMessageDialog(
                     this,
                     "Masukkan kode barang terlebih dahulu!",
                     "Peringatan",
-                    javax.swing.JOptionPane.WARNING_MESSAGE
+                    JOptionPane.WARNING_MESSAGE
             );
             this.kodeBarang.requestFocusInWindow();
             return;
@@ -450,24 +586,24 @@ public class Transaksi extends javax.swing.JFrame {
 
         int qty = qtyText.isEmpty() ? 0 : Integer.parseInt(qtyText);
         if (qty <= 0) {
-            javax.swing.JOptionPane.showMessageDialog(
+            JOptionPane.showMessageDialog(
                     this,
                     "Jumlah barang harus lebih dari 0!",
                     "Peringatan",
-                    javax.swing.JOptionPane.WARNING_MESSAGE
+                    JOptionPane.WARNING_MESSAGE
             );
             this.jumlahBarang.requestFocusInWindow();
             return;
         }
 
         try {
-            Model.interfaces.productInterface prod = transaksiController.cariProdukByNomor(kodeInput);
+            productInterface prod = transaksiController.cariProdukByNomor(kodeInput);
             if (prod == null) {
-                javax.swing.JOptionPane.showMessageDialog(
+                JOptionPane.showMessageDialog(
                         this,
                         "Barang dengan kode/nomor '" + kodeInput + "' tidak ditemukan!",
                         "Data Tidak Ditemukan",
-                        javax.swing.JOptionPane.WARNING_MESSAGE
+                        JOptionPane.WARNING_MESSAGE
                 );
                 this.kodeBarang.requestFocusInWindow();
                 return;
@@ -475,11 +611,11 @@ public class Transaksi extends javax.swing.JFrame {
 
             int stokTersedia = prod.stok != null ? prod.stok : 0;
             if (qty > stokTersedia) {
-                javax.swing.JOptionPane.showMessageDialog(
+                JOptionPane.showMessageDialog(
                         this,
                         "Stok tidak mencukupi! Stok tersedia: " + stokTersedia,
                         "Stok Kurang",
-                        javax.swing.JOptionPane.WARNING_MESSAGE
+                        JOptionPane.WARNING_MESSAGE
                 );
                 this.jumlahBarang.requestFocusInWindow();
                 return;
@@ -497,25 +633,22 @@ public class Transaksi extends javax.swing.JFrame {
             this.SatuanBarang.setText(satuanProduk);
             this.hargaPersatuan.setText(formatUang(hargaJual));
 
-            BigDecimal diskonItem = BigDecimal.ZERO;
-            BigDecimal nettoItem = hargaJual.subtract(diskonItem);
+            BigDecimal nettoItem = hargaJual;
             if (nettoItem.compareTo(BigDecimal.ZERO) < 0) {
                 nettoItem = BigDecimal.ZERO;
             }
             BigDecimal totalBaris = nettoItem.multiply(BigDecimal.valueOf(qty));
             this.jTextField9.setText(formatUang(totalBaris));
 
-            javax.swing.table.DefaultTableModel model =
-                    (javax.swing.table.DefaultTableModel) this.Tabel.getModel();
+            DefaultTableModel model = (DefaultTableModel) this.Tabel.getModel();
 
-            // Kolom 0..7: Kode, Nama, Jumlah, Satuan, Harga, Diskon, Netto, Total
+            // Kolom 0..6: Kode, Nama, Jumlah, Satuan, Harga, Netto, Total
             model.addRow(new Object[]{
                 nomorProduk,
                 namaProduk,
                 qty,
                 satuanProduk,
                 formatUang(hargaJual),
-                formatUang(diskonItem),
                 formatUang(nettoItem),
                 formatUang(totalBaris)
             });
@@ -525,28 +658,26 @@ public class Transaksi extends javax.swing.JFrame {
             this.jumlahBarang.setText("0");
             this.kodeBarang.requestFocusInWindow();
         } catch (Exception ex) {
-            javax.swing.JOptionPane.showMessageDialog(
+            JOptionPane.showMessageDialog(
                     this,
                     "Gagal mengambil data barang: " + ex.getMessage(),
                     "Database Error",
-                    javax.swing.JOptionPane.ERROR_MESSAGE
+                    JOptionPane.ERROR_MESSAGE
             );
         }
     }
-    
-    
+
     /**
      * Creates new form Transaksi
      */
     public Transaksi() {
         initComponents();
-        
-        
+
 //      Membungkus konten form dengan JScrollPane agar panel pembayaran di bagian
 //      bawah dapat di-scroll pada layar resolusi standar, sekaligus memaksa lebar
 //      form mengikuti lebar layar agar komponen di sisi kanan tidak terpotong.
         java.awt.Container content = this.getContentPane();
-        javax.swing.JPanel wrapper = new javax.swing.JPanel(new java.awt.BorderLayout()) {
+        JPanel wrapper = new JPanel(new java.awt.BorderLayout()) {
             @Override
             public java.awt.Dimension getPreferredSize() {
                 java.awt.Dimension d = super.getPreferredSize();
@@ -558,35 +689,35 @@ public class Transaksi extends javax.swing.JFrame {
         };
         wrapper.add(content, java.awt.BorderLayout.CENTER);
 
-        javax.swing.JScrollPane mainScroll = new javax.swing.JScrollPane(wrapper);
+        JScrollPane mainScroll = new JScrollPane(wrapper);
         mainScroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         mainScroll.getVerticalScrollBar().setUnitIncrement(16);
         this.setContentPane(mainScroll);
         this.setExtendedState(javax.swing.JFrame.MAXIMIZED_BOTH);
-        
+
         this.TIME = new TimeNow();
         this.mulaiJam();
         this.setupShortcut();
         this.SetMetodePembayaran(this.isTunai);
         this.renderUang();
-        
-        
+
 //      kosongkan baris dummy bawaan NeatBeans pada JTable saat aplikasi baru dibuka
-        javax.swing.table.DefaultTableModel model = (javax.swing.table.DefaultTableModel) Tabel.getModel();
+        DefaultTableModel model = (DefaultTableModel) Tabel.getModel();
         model.setRowCount(0);
-        
-//      Listener otomatis: setiap ada barang ditambah/diubah oleh Modul A atau diskon oleh Modul B,
+
+//      Listener otomatis: setiap ada barang ditambah/diubah atau diskon berubah,
 //      fungsi hitungTotalBelanja() akan otomatis dijalankan.
         model.addTableModelListener(e -> hitungTotalBelanja());
-        
+
         this.kodeBarang.addActionListener(e -> tambahBarangKeTabel());
         this.jumlahBarang.addActionListener(e -> tambahBarangKeTabel());
-        
+        this.jButton1.addActionListener(e -> cariCustomerDanVoucher());
+
 //      Menghubungkan tombol "Bayar Sekarang" ke proses pembayaran (Cash / QRIS)
         this.ButtonBayarSekarang.addActionListener(e -> prosesBayarSekarang());
         this.hitungTotalBelanja();
     }
-    
+
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -666,6 +797,8 @@ public class Transaksi extends javax.swing.JFrame {
         jLabel40 = new javax.swing.JLabel();
         jLabel41 = new javax.swing.JLabel();
         ButtonBayarSekarang = new javax.swing.JButton();
+        jLabel10 = new javax.swing.JLabel();
+        ResultDiskonVoucher = new javax.swing.JLabel();
         jPanel16 = new javax.swing.JPanel();
         jLabel31 = new javax.swing.JLabel();
         ButtonSetCash = new javax.swing.JButton();
@@ -1065,17 +1198,17 @@ public class Transaksi extends javax.swing.JFrame {
 
         Tabel.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {null, null, null, null, null, null, null, null},
-                {null, null, null, null, null, null, null, null},
-                {null, null, null, null, null, null, null, null},
-                {null, null, null, null, null, null, null, null}
+                {null, null, null, null, null, null, null},
+                {null, null, null, null, null, null, null},
+                {null, null, null, null, null, null, null},
+                {null, null, null, null, null, null, null}
             },
             new String [] {
-                "Kode", "Nama", "Jumlah", "Satuan", "Harga", "Diskon", "Netto", "Total"
+                "Kode", "Nama", "Jumlah", "Satuan", "Harga", "Netto", "Total"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, false, true, false, false, false, false, false
+                false, false, true, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -1143,6 +1276,10 @@ public class Transaksi extends javax.swing.JFrame {
 
         ButtonBayarSekarang.setText("Bayar Sekarang");
 
+        jLabel10.setText("Diskon Voucher");
+
+        ResultDiskonVoucher.setText(": -Rp. ");
+
         javax.swing.GroupLayout jPanel15Layout = new javax.swing.GroupLayout(jPanel15);
         jPanel15.setLayout(jPanel15Layout);
         jPanel15Layout.setHorizontalGroup(
@@ -1150,49 +1287,49 @@ public class Transaksi extends javax.swing.JFrame {
             .addGroup(jPanel15Layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel15Layout.createSequentialGroup()
-                        .addComponent(jLabel36)
+                    .addGroup(jPanel15Layout.createSequentialGroup()
+                        .addComponent(ButtonBayarUangPas, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(18, 18, 18)
+                        .addComponent(ButtonAdd10K, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(18, 18, 18)
+                        .addComponent(ButtonAdd50K, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(18, 18, 18)
+                        .addComponent(ButtonAdd100K, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                     .addGroup(jPanel15Layout.createSequentialGroup()
                         .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addGroup(jPanel15Layout.createSequentialGroup()
-                                .addComponent(ButtonBayarUangPas, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(18, 18, 18)
-                                .addComponent(ButtonAdd10K, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(18, 18, 18)
-                                .addComponent(ButtonAdd50K, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(18, 18, 18)
-                                .addComponent(ButtonAdd100K, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                                    .addGroup(jPanel15Layout.createSequentialGroup()
+                                        .addComponent(jLabel32)
+                                        .addGap(102, 102, 102)
+                                        .addComponent(jLabel37, javax.swing.GroupLayout.DEFAULT_SIZE, 4, Short.MAX_VALUE))
+                                    .addGroup(jPanel15Layout.createSequentialGroup()
+                                        .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                                            .addComponent(jLabel27, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                            .addComponent(jLabel28, javax.swing.GroupLayout.DEFAULT_SIZE, 100, Short.MAX_VALUE))
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                        .addComponent(jLabel30)))
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addComponent(TextResultPajak, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                    .addComponent(TextResultSubTotal, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                            .addComponent(ButtonBayarSekarang, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(InputTextUangBayar)
+                            .addComponent(jLabel41, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addGroup(jPanel15Layout.createSequentialGroup()
+                                .addComponent(jLabel36)
                                 .addGap(0, 0, Short.MAX_VALUE))
                             .addGroup(jPanel15Layout.createSequentialGroup()
                                 .addComponent(jLabel29, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                                 .addComponent(jLabel38, javax.swing.GroupLayout.PREFERRED_SIZE, 4, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(jLabel40, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
-                        .addGap(6, 6, 6))
-                    .addGroup(jPanel15Layout.createSequentialGroup()
-                        .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
-                            .addGroup(jPanel15Layout.createSequentialGroup()
-                                .addComponent(jLabel32)
-                                .addGap(102, 102, 102)
-                                .addComponent(jLabel37, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                            .addGroup(jPanel15Layout.createSequentialGroup()
-                                .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                                    .addComponent(jLabel27, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                                    .addComponent(jLabel28, javax.swing.GroupLayout.DEFAULT_SIZE, 100, Short.MAX_VALUE))
+                                .addComponent(jLabel40, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(jLabel30)))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(TextResultPajak, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(TextResultSubTotal, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                        .addContainerGap())
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel15Layout.createSequentialGroup()
-                        .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                            .addComponent(ButtonBayarSekarang, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(InputTextUangBayar, javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(jLabel41, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                                .addComponent(jLabel10)
+                                .addGap(18, 18, 18)
+                                .addComponent(ResultDiskonVoucher, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
                         .addContainerGap())))
         );
         jPanel15Layout.setVerticalGroup(
@@ -1213,7 +1350,9 @@ public class Transaksi extends javax.swing.JFrame {
                 .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel29)
                     .addComponent(jLabel38)
-                    .addComponent(jLabel40))
+                    .addComponent(jLabel40)
+                    .addComponent(jLabel10)
+                    .addComponent(ResultDiskonVoucher))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(jLabel36)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1424,7 +1563,7 @@ public class Transaksi extends javax.swing.JFrame {
     }//GEN-LAST:event_ButtonToProdukActionPerformed
 
     private void ButtonRiwayatTransaksiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ButtonRiwayatTransaksiActionPerformed
-        this.toRiwayatTransaksi();  
+        this.toRiwayatTransaksi();
     }//GEN-LAST:event_ButtonRiwayatTransaksiActionPerformed
 
     private void ButtonBukaLayar2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ButtonBukaLayar2ActionPerformed
@@ -1475,6 +1614,7 @@ public class Transaksi extends javax.swing.JFrame {
     private javax.swing.JTextField InputTextUangBayar;
     private javax.swing.JTextField InputTextVoucerKode;
     private javax.swing.JTextField NamaBarang;
+    private javax.swing.JLabel ResultDiskonVoucher;
     private javax.swing.JTextField SatuanBarang;
     private javax.swing.JTable Tabel;
     private javax.swing.JLabel TextDateTimeNow;
@@ -1490,6 +1630,7 @@ public class Transaksi extends javax.swing.JFrame {
     private javax.swing.JButton jButton1;
     private javax.swing.JButton jButton10;
     private javax.swing.JLabel jLabel1;
+    private javax.swing.JLabel jLabel10;
     private javax.swing.JLabel jLabel18;
     private javax.swing.JLabel jLabel19;
     private javax.swing.JLabel jLabel2;

@@ -26,23 +26,24 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
+import java.util.Map;
 
 /**
  *
  * @author ricor
  */
-
 public class RiwayatTransaksi extends javax.swing.JFrame {
-    
+
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(RiwayatTransaksi.class.getName());
     private final TransaksiController transaksiController = new TransaksiController();
-    
+
     /**
      * Creates new form RiwayatTransaksi
      */
     public RiwayatTransaksi() {
         initComponents();
-        
+
+        TabelTransaksi.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         this.setLocationRelativeTo(null);
         muatDataTransaksi(null, null, null);
 
@@ -65,20 +66,22 @@ public class RiwayatTransaksi extends javax.swing.JFrame {
         ButtonRetur.addActionListener(e -> bukaDialogRetur());
         ButtonKembali.addActionListener(e -> this.toTransaksi());
     }
-    
-    private void toTransaksi(){
+
+    private void toTransaksi() {
         Transaksi next = new Transaksi();
         next.setSize(this.getSize());
         next.setLocation(this.getLocation());
         next.setVisible(true);
         this.dispose();
     }
-    
+
     private List<transactionsInterface> daftarAktif = new ArrayList<>();
     private List<transaction_itemInterface> detailAktif = new ArrayList<>();
 
     private String formatRp(BigDecimal nilai) {
-        if (nilai == null) return "Rp. 0";
+        if (nilai == null) {
+            return "Rp. 0";
+        }
         DecimalFormatSymbols sym = new DecimalFormatSymbols();
         sym.setGroupingSeparator('.');
         return "Rp. " + new DecimalFormat("#,##0", sym).format(nilai);
@@ -106,8 +109,11 @@ public class RiwayatTransaksi extends javax.swing.JFrame {
     }
 
     private void jalankanFilter() {
-        String statusDipilih = ComboStatus.getSelectedItem().toString();
-        String statusFilter = "Semua".equalsIgnoreCase(statusDipilih) ? null : statusDipilih.toLowerCase();
+        Object selectedStatus = ComboStatus.getSelectedItem();
+        String statusDipilih = (selectedStatus != null) ? selectedStatus.toString().trim() : "Semua";
+        String statusFilter = ("Semua".equalsIgnoreCase(statusDipilih) || statusDipilih.isEmpty())
+                ? null
+                : statusDipilih.toLowerCase();
 
         LocalDate tglFilter = null;
         String tglText = InputTanggal.getText().trim();
@@ -127,7 +133,12 @@ public class RiwayatTransaksi extends javax.swing.JFrame {
         Integer custFilter = null;
         String cariText = InputCari.getText().trim().replaceAll("[^0-9]", "");
         if (!cariText.isEmpty()) {
-            custFilter = Integer.parseInt(cariText);
+            try {
+                custFilter = Integer.parseInt(cariText);
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "ID Member tidak valid.");
+                return;
+            }
         }
 
         muatDataTransaksi(statusFilter, tglFilter, custFilter);
@@ -139,7 +150,9 @@ public class RiwayatTransaksi extends javax.swing.JFrame {
         modelDetail.setRowCount(0);
         detailAktif.clear();
 
-        if (row < 0 || row >= daftarAktif.size()) return;
+        if (row < 0 || row >= daftarAktif.size()) {
+            return;
+        }
 
         transactionsInterface trx = daftarAktif.get(row);
         detailAktif = transaksiController.detailItemTransaksi(trx.id);
@@ -159,6 +172,7 @@ public class RiwayatTransaksi extends javax.swing.JFrame {
         }
         transactionsInterface trx = daftarAktif.get(row);
         String noNota = (trx.kode != null && !trx.kode.isBlank()) ? trx.kode : "TRX-" + trx.id;
+        String statusStr = (trx.status != null && !trx.status.isBlank()) ? trx.status.toUpperCase() : "-";
 
         StringBuilder sb = new StringBuilder();
         sb.append("========================================\n");
@@ -167,13 +181,13 @@ public class RiwayatTransaksi extends javax.swing.JFrame {
         sb.append("No. Nota : ").append(noNota).append("\n");
         sb.append("Waktu    : ").append(trx.waktu != null
                 ? trx.waktu.format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss")) : "-").append("\n");
-        sb.append("Status   : ").append(trx.status.toUpperCase()).append("\n");
+        sb.append("Status   : ").append(statusStr).append("\n");
         sb.append("----------------------------------------\n");
         for (transaction_itemInterface item : detailAktif) {
             sb.append(item.nama).append("\n");
             sb.append("  ").append(item.jumlah).append(" ").append(item.satuan)
-              .append(" x ").append(formatRp(item.harga))
-              .append(" = ").append(formatRp(item.total)).append("\n");
+                    .append(" x ").append(formatRp(item.harga))
+                    .append(" = ").append(formatRp(item.total)).append("\n");
         }
         sb.append("----------------------------------------\n");
         sb.append("Sub Total   : ").append(formatRp(trx.sub_total)).append("\n");
@@ -191,46 +205,55 @@ public class RiwayatTransaksi extends javax.swing.JFrame {
     }
 
     private void eksporCsv() {
-    if (daftarAktif.isEmpty()) {
-        JOptionPane.showMessageDialog(this, "Tidak ada data transaksi untuk diekspor.");
-        return;
-    }
-    JFileChooser chooser = new JFileChooser();
-    chooser.setSelectedFile(new java.io.File("riwayat_transaksi.csv"));
-    if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-        DateTimeFormatter fmtWaktu = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        try (PrintWriter pw = new PrintWriter(new FileWriter(chooser.getSelectedFile()))) {
-            pw.println("sep=,");
-            pw.println("ID,No_Nota,Waktu,Customer_ID,Sub_Total,Diskon,Pajak,Grand_Total,Bayar,Kembalian,Status");
-            for (transactionsInterface t : daftarAktif) {
-                String waktuStr = (t.waktu != null) ? t.waktu.format(fmtWaktu) : "";
-                pw.printf("%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s%n",
-                        t.id,
-                        escapeCsv(t.kode != null ? t.kode : "TRX-" + t.id),
-                        escapeCsv(waktuStr),
-                        escapeCsv(t.customer_id != null ? String.valueOf(t.customer_id) : "Umum"),
-                        t.sub_total.toPlainString(),
-                        t.diskon_voucher.toPlainString(),
-                        t.pajak.toPlainString(),
-                        t.grand_total.toPlainString(),
-                        t.bayar.toPlainString(),
-                        t.kembalian.toPlainString(),
-                        escapeCsv(t.status));
+        if (daftarAktif.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Tidak ada data transaksi untuk diekspor.");
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new java.io.File("riwayat_transaksi.csv"));
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            DateTimeFormatter fmtWaktu = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+            try (PrintWriter pw = new PrintWriter(new FileWriter(chooser.getSelectedFile()))) {
+                pw.println("sep=,");
+                pw.println("ID,No_Nota,Waktu,Customer_ID,Sub_Total,Diskon,Pajak,Grand_Total,Bayar,Kembalian,Status");
+                for (transactionsInterface t : daftarAktif) {
+                    String waktuStr = (t.waktu != null) ? t.waktu.format(fmtWaktu) : "";
+                    BigDecimal subTotal = (t.sub_total != null) ? t.sub_total : BigDecimal.ZERO;
+                    BigDecimal diskon = (t.diskon_voucher != null) ? t.diskon_voucher : BigDecimal.ZERO;
+                    BigDecimal pajak = (t.pajak != null) ? t.pajak : BigDecimal.ZERO;
+                    BigDecimal grandTotal = (t.grand_total != null) ? t.grand_total : BigDecimal.ZERO;
+                    BigDecimal bayar = (t.bayar != null) ? t.bayar : BigDecimal.ZERO;
+                    BigDecimal kembalian = (t.kembalian != null) ? t.kembalian : BigDecimal.ZERO;
+
+                    pw.printf("%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s%n",
+                            t.id,
+                            escapeCsv(t.kode != null ? t.kode : "TRX-" + t.id),
+                            escapeCsv(waktuStr),
+                            escapeCsv(t.customer_id != null ? String.valueOf(t.customer_id) : "Umum"),
+                            subTotal.toPlainString(),
+                            diskon.toPlainString(),
+                            pajak.toPlainString(),
+                            grandTotal.toPlainString(),
+                            bayar.toPlainString(),
+                            kembalian.toPlainString(),
+                            escapeCsv(t.status));
+                }
+                JOptionPane.showMessageDialog(this, "Data berhasil diekspor ke CSV!");
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Gagal mengekspor CSV: " + ex.getMessage());
             }
-            JOptionPane.showMessageDialog(this, "Data berhasil diekspor ke CSV!");
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Gagal mengekspor CSV: " + ex.getMessage());
         }
     }
-}
 
-private String escapeCsv(String value) {
-    if (value == null) return "";
-    if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
-        return "\"" + value.replace("\"", "\"\"") + "\"";
+    private String escapeCsv(String value) {
+        if (value == null) {
+            return "";
+        }
+        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
-    return value;
-}
 
     private void bukaDialogRetur() {
         int row = TabelTransaksi.getSelectedRow();
@@ -239,58 +262,133 @@ private String escapeCsv(String value) {
             return;
         }
         transactionsInterface trx = daftarAktif.get(row);
-        if (detailAktif.isEmpty()) {
+        if (detailAktif == null || detailAktif.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Detail item transaksi kosong.");
             return;
         }
 
-        String[] kolom = {"Pilih", "ID Item", "Nama Barang", "Qty Beli", "Qty Retur", "Layak Jual"};
+        String statusTrx = (trx.status != null) ? trx.status.trim().toLowerCase() : "";
+        if (ReturController.STATUS_DIBATALKAN.equals(statusTrx)
+                || ReturController.STATUS_REFUND.equals(statusTrx)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Transaksi ini berstatus '" + statusTrx + "' sehingga tidak dapat diretur lagi.",
+                    "Retur Tidak Diizinkan",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        ReturController returController = new ReturController();
+        Map<Long, Integer> sudahReturMap = returController.ambilJumlahSudahDiretur(trx.id);
+
+        String[] kolom = {"Pilih", "ID Item", "Nama Barang", "Qty Beli", "Sudah Retur", "Sisa Qty", "Qty Retur", "Layak Jual"};
         DefaultTableModel modelRetur = new DefaultTableModel(kolom, 0) {
             @Override
             public Class<?> getColumnClass(int col) {
-                if (col == 0 || col == 5) return Boolean.class;
-                if (col == 3 || col == 4) return Integer.class;
+                if (col == 0 || col == 7) {
+                    return Boolean.class;
+                }
+                if (col == 3 || col == 4 || col == 5 || col == 6) {
+                    return Integer.class;
+                }
                 return Object.class;
             }
+
             @Override
             public boolean isCellEditable(int r, int col) {
-                return col == 0 || col == 4 || col == 5;
+                int sisa = ((Number) getValueAt(r, 5)).intValue();
+                if (sisa <= 0) {
+                    return false;
+                }
+                return col == 0 || col == 6 || col == 7;
             }
         };
 
         for (transaction_itemInterface item : detailAktif) {
-            modelRetur.addRow(new Object[]{false, item.id, item.nama, item.jumlah, 1, true});
+            int qtyBeli = (item.jumlah != null) ? item.jumlah : 0;
+            int sudahRetur = sudahReturMap.getOrDefault(item.id, 0);
+            int sisaQty = Math.max(0, qtyBeli - sudahRetur);
+            int qtyDefault = sisaQty > 0 ? Math.min(1, sisaQty) : 0;
+            modelRetur.addRow(new Object[]{false, item.id, item.nama, qtyBeli, sudahRetur, sisaQty, qtyDefault, true});
         }
 
+        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.BorderLayout(8, 8));
         JTable tabelPilihan = new JTable(modelRetur);
+        tabelPilihan.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                int r = tabelPilihan.rowAtPoint(e.getPoint());
+                if (r >= 0 && r < modelRetur.getRowCount()) {
+                    Object rawSisa = modelRetur.getValueAt(r, 5);
+                    int sisa = (rawSisa instanceof Number) ? ((Number) rawSisa).intValue() : 0;
+                    if (sisa <= 0) {
+                        JOptionPane.showMessageDialog(
+                                panel,
+                                "Barang \"" + modelRetur.getValueAt(r, 2) + "\" sudah diretur seluruhnya (Sisa Qty: 0).",
+                                "Item Sudah Habis Diretur",
+                                JOptionPane.INFORMATION_MESSAGE
+                        );
+                    }
+                }
+            }
+        });
+
         JTextField inputAlasan = new JTextField();
 
-        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.BorderLayout(8, 8));
         panel.add(new JScrollPane(tabelPilihan), java.awt.BorderLayout.CENTER);
 
         javax.swing.JPanel panelBawah = new javax.swing.JPanel(new java.awt.BorderLayout(4, 4));
         panelBawah.add(new javax.swing.JLabel("Alasan Retur (Wajib):"), java.awt.BorderLayout.NORTH);
         panelBawah.add(inputAlasan, java.awt.BorderLayout.CENTER);
         panel.add(panelBawah, java.awt.BorderLayout.SOUTH);
-        panel.setPreferredSize(new java.awt.Dimension(560, 260));
+        panel.setPreferredSize(new java.awt.Dimension(640, 270));
 
         int konfirmasi = JOptionPane.showConfirmDialog(
-                this, panel, "Proses Retur / Refund - Transaksi #" + trx.id,
+                this, panel, "Proses Retur Barang - Transaksi #" + trx.id,
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 
         if (konfirmasi == JOptionPane.OK_OPTION) {
+            if (tabelPilihan.isEditing() && tabelPilihan.getCellEditor() != null) {
+                tabelPilihan.getCellEditor().stopCellEditing();
+            }
+
             List<ItemRetur> daftarItemRetur = new ArrayList<>();
             for (int i = 0; i < modelRetur.getRowCount(); i++) {
                 Boolean dipilih = (Boolean) modelRetur.getValueAt(i, 0);
                 if (Boolean.TRUE.equals(dipilih)) {
-                    long itemId = ((Number) modelRetur.getValueAt(i, 1)).longValue();
-                    int qtyRetur = ((Number) modelRetur.getValueAt(i, 4)).intValue();
-                    boolean layak = Boolean.TRUE.equals(modelRetur.getValueAt(i, 5));
+                    Object rawId = modelRetur.getValueAt(i, 1);
+                    Object rawSisa = modelRetur.getValueAt(i, 5);
+                    Object rawQtyRetur = modelRetur.getValueAt(i, 6);
+
+                    if (!(rawId instanceof Number) || !(rawQtyRetur instanceof Number)) {
+                        JOptionPane.showMessageDialog(this, "Qty Retur pada baris ke-" + (i + 1) + " harus berupa angka.");
+                        return;
+                    }
+
+                    long itemId = ((Number) rawId).longValue();
+                    int sisaQty = (rawSisa instanceof Number) ? ((Number) rawSisa).intValue() : 0;
+                    int qtyRetur = ((Number) rawQtyRetur).intValue();
+
+                    if (sisaQty <= 0) {
+                        JOptionPane.showMessageDialog(this, "Item pada baris ke-" + (i + 1) + " sudah diretur seluruhnya.");
+                        return;
+                    }
+                    if (qtyRetur <= 0) {
+                        JOptionPane.showMessageDialog(this, "Qty Retur pada baris ke-" + (i + 1) + " harus lebih dari 0.");
+                        return;
+                    }
+                    if (qtyRetur > sisaQty) {
+                        JOptionPane.showMessageDialog(this, "Qty Retur pada baris ke-" + (i + 1) + " tidak boleh melebihi Sisa Qty (" + sisaQty + ").");
+                        return;
+                    }
+
+                    boolean layak = Boolean.TRUE.equals(modelRetur.getValueAt(i, 7));
                     daftarItemRetur.add(new ItemRetur(itemId, qtyRetur, layak));
                 }
             }
 
-            HasilRetur hasil = new ReturController().prosesRetur(trx.id, inputAlasan.getText(), daftarItemRetur);
+            HasilRetur hasil = returController.prosesRetur(trx.id, inputAlasan.getText(), daftarItemRetur);
             JOptionPane.showMessageDialog(this, hasil.pesan(),
                     hasil.berhasil() ? "Retur Berhasil" : "Retur Gagal",
                     hasil.berhasil() ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
@@ -300,9 +398,7 @@ private String escapeCsv(String value) {
             }
         }
     }
-    
-    
-    
+
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -357,7 +453,7 @@ private String escapeCsv(String value) {
 
         jLabel4.setText("Status:");
 
-        ComboStatus.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Semua", "Selesai", "Retur" }));
+        ComboStatus.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Semua", "selesai", "dibatalkan", "refund" }));
         ComboStatus.addActionListener(this::ComboStatusActionPerformed);
 
         ButtonCari.setText("Cari");
@@ -386,7 +482,7 @@ private String escapeCsv(String value) {
                 .addComponent(ButtonCari)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(ButtonReset)
-                .addContainerGap(179, Short.MAX_VALUE))
+                .addContainerGap(162, Short.MAX_VALUE))
         );
 
         jPanel1Layout.linkSize(javax.swing.SwingConstants.HORIZONTAL, new java.awt.Component[] {ButtonCari, ButtonReset});
@@ -447,7 +543,7 @@ private String escapeCsv(String value) {
         ButtonEksporCsv.setText("Ekspor CSV");
         ButtonEksporCsv.addActionListener(this::ButtonEksporCsvActionPerformed);
 
-        ButtonRetur.setText("Retur / Refund");
+        ButtonRetur.setText("Retur Barang");
         ButtonRetur.addActionListener(this::ButtonReturActionPerformed);
 
         ButtonKembali.setText("Kembali");
