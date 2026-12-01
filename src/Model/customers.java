@@ -3,6 +3,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package Model;
+
 import Model.interfaces.customerInterface;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -10,18 +11,19 @@ import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import utils.Validation;
+
 /**
  *
  * @author vallen
  */
 
-public class customers extends model{
+public class customers extends model {
+
     private int panjangKode = 10;
     private int panjangnama = 100;
     private int panjangNomorHp = 12;
-  
-    public void add (customerInterface cust)
-    {
+
+    public void add(customerInterface cust) {
         this.validator.chekPanjangKode(cust.kode, this.panjangKode);
         this.validator.chekPanjangNama(cust.nama, this.panjangnama);
         this.validator.chekNomorHp(cust.nomorHp, this.panjangNomorHp);
@@ -33,8 +35,8 @@ public class customers extends model{
             System.getLogger(customers.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
         }
     }
-    
-    public int removeCustomer(String kode){
+
+    public int removeCustomer(String kode) {
         try {
             return this.updateOnce("dihapus", "1").where("kode = %s".formatted(kode)).execute();
         } catch (SQLException ex) {
@@ -42,12 +44,12 @@ public class customers extends model{
         }
         return 0;
     }
-    
-    public List<customerInterface> getCustomer(int limit, int Offset){
+
+    public List<customerInterface> getCustomer(int limit, int Offset) {
         List<customerInterface> customer = new ArrayList<>();
         try {
             ResultSet res = this.select().where("dihapus = 0").setLimit(limit).setOffset(Offset).run();
-            while(res.next()){
+            while (res.next()) {
                 customer.add(new customerInterface(
                         res.getInt("id"),
                         res.getString("kode"),
@@ -62,5 +64,28 @@ public class customers extends model{
             System.getLogger(customers.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
         }
         return customer;
+    }
+
+    public customerInterface getCustomerById(int id) {
+        try {
+            ResultSet res = this.select()
+                    .where("id = %d AND dihapus = 0".formatted(id))
+                    .setLimit(1)
+                    .run();
+            if (res.next()) {
+                return new customerInterface(
+                        res.getInt("id"),
+                        res.getString("kode"),
+                        res.getString("nama"),
+                        res.getDate("tanggal_lahir").toLocalDate(),
+                        res.getString("nomor_hp"),
+                        res.getDate("tanggal_daftar").toLocalDate(),
+                        res.getInt("dihapus")
+                );
+            }
+        } catch (SQLException ex) {
+            System.getLogger(customers.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        return null;
     }
 }
