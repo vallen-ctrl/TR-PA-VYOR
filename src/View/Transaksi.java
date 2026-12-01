@@ -713,8 +713,25 @@ public class Transaksi extends javax.swing.JFrame {
         this.jumlahBarang.addActionListener(e -> tambahBarangKeTabel());
         this.jButton1.addActionListener(e -> cariCustomerDanVoucher());
 
-//      Menghubungkan tombol "Bayar Sekarang" ke proses pembayaran (Cash / QRIS)
+//      Enter di kolom "Di bayar" langsung memproses pembayaran
         this.ButtonBayarSekarang.addActionListener(e -> prosesBayarSekarang());
+        this.InputTextUangBayar.addActionListener(e -> {
+            String clean = this.InputTextUangBayar.getText().replaceAll("[^0-9]", "");
+            this.JumlahDibayar = clean.isEmpty() ? BigDecimal.ZERO : new BigDecimal(clean);
+            this.renderUang();
+            this.lakukanPembayaran();
+        });
+
+        // Enter saat fokus di tabel keranjang juga memproses pembayaran
+        javax.swing.KeyStroke enterTabel = javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ENTER, 0);
+        this.Tabel.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(enterTabel, "bayarSekarang");
+        this.Tabel.getActionMap().put("bayarSekarang", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                lakukanPembayaran();
+            }
+        });
+
         this.hitungTotalBelanja();
     }
 
