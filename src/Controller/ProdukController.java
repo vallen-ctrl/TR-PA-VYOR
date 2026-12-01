@@ -81,6 +81,14 @@ public class ProdukController {
                     batch.supplier_id, produk.id, batch.harga_beli, batch.qty, batch.qty_sisa,
                     batch.tanggal_pemesanan, batch.tanggal_masuk, batch.tanggal_kadaluarsa
             );
+        if(batch.tanggal_kadaluarsa.isBefore(LocalDate.now()))
+            throw new IllegalArgumentException("Tanggal kadaluarsa tidak valid");
+        if(batch.tanggal_masuk.isBefore(batch.tanggal_pemesanan))
+            throw new IllegalArgumentException("Pesanan masuk sebelum tanggal pemesanan");
+        if(batch.harga_beli.compareTo(BigDecimal.ZERO) <= 0)
+            throw new IllegalArgumentException("Harga pesanan tidak boleh Kosong");
+        if(batch.qty <= 0)
+            throw new IllegalArgumentException("Qty kosong mohon di isi");
         this.batch.addbatch(dataBatch);
         this.prod.tambahStok(produk.id, batch.qty_sisa, batch.qty, batch.tanggal_kadaluarsa, batch.harga_beli);
     }

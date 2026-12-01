@@ -81,11 +81,20 @@ public class produk extends javax.swing.JFrame {
         this.model.setRowCount(0);
         int ditemukan = 0;
         for (productInterface prod : this.produk) {
-            this.model.addRow(
-                    new Object[]{prod.nomor, prod.nama, prod.String_categories,
-                        prod.stok, prod.satuan, prod.harga_jual,
-                        prod.String_supplier, prod.terakhir_disuppli}
-            );
+            int selectedItems = this.ComboBoxCategories.getSelectedIndex();
+            if (selectedItems <= 0) {
+                this.model.addRow(
+                        new Object[]{prod.nomor, prod.nama, prod.String_categories,
+                            prod.stok, prod.satuan, prod.harga_jual,
+                            prod.String_supplier, prod.terakhir_disuppli}
+                );
+            } else if (selectedItems <= this.ComboBoxCategories.getItemCount()-2 && this.categories.get(selectedItems-1).name.equals(prod.String_categories)) { //unuk apply kalau terjadi perubahan
+                this.model.addRow(
+                        new Object[]{prod.nomor, prod.nama, prod.String_categories,
+                            prod.stok, prod.satuan, prod.harga_jual,
+                            prod.String_supplier, prod.terakhir_disuppli}
+                );
+            }
             ditemukan++;
         }
         this.ChangeTextLabelDitemukan.setText(String.valueOf(ditemukan));
@@ -121,7 +130,7 @@ public class produk extends javax.swing.JFrame {
 
         try {
             this.produk = this.produkController.getByNumberAndIdKategori(
-                    this.InputNomorAtauNamaBarang.getText().isBlank() ? null:this.InputNomorAtauNamaBarang.getText(), idKategori);
+                    this.InputNomorAtauNamaBarang.getText().isBlank() ? null : this.InputNomorAtauNamaBarang.getText(), idKategori);
             this.renderTabel();
         } catch (SQLException ex) {
             System.getLogger(produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
@@ -525,6 +534,7 @@ public class produk extends javax.swing.JFrame {
 
         this.getAllProduk();
         this.renderTabel();
+        this.renderCategory();
     }//GEN-LAST:event_jToggleButton1ActionPerformed
 
     private void ComboBoxCategoriesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ComboBoxCategoriesActionPerformed
@@ -533,6 +543,7 @@ public class produk extends javax.swing.JFrame {
 
     private void ComboBoxCategoriesItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_ComboBoxCategoriesItemStateChanged
         if (ItemEvent.SELECTED == evt.getStateChange()) {
+            this.renderTabel();
             int maxCombobox = this.ComboBoxCategories.getItemCount() - 1;
             int selectedIdexItems = this.ComboBoxCategories.getSelectedIndex();
 

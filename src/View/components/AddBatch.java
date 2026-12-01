@@ -29,7 +29,7 @@ public class AddBatch extends javax.swing.JPanel {
     private String NomorBarang = null;
     private int qtySisa = 0;
     private Text tx = new Text();
-    private BigDecimal hargaBeli;
+    private BigDecimal hargaBeli = new BigDecimal("0");
     private Dialog dialog = new Dialog();
     
     private void closeWindow() {
@@ -75,6 +75,8 @@ public class AddBatch extends javax.swing.JPanel {
             }
         } catch (SQLException ex) {
             System.getLogger(AddBatch.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        } catch(Exception e){
+            this.dialog.error(this, e.getMessage());
         }
     }
 

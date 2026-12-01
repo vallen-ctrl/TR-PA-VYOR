@@ -417,7 +417,7 @@
         <Component class="javax.swing.JSpinner" name="InputDateTanggalMasuk">
           <Properties>
             <Property name="model" type="javax.swing.SpinnerModel" editor="org.netbeans.modules.form.editors2.SpinnerModelEditor">
-              <SpinnerModel initial="1795574764770" stepSize="5" type="date"/>
+              <SpinnerModel initial="now" stepSize="5" type="date"/>
             </Property>
           </Properties>
         </Component>
@@ -460,7 +460,7 @@
         <Component class="javax.swing.JSpinner" name="InputDateTanggalKadaluarsa">
           <Properties>
             <Property name="model" type="javax.swing.SpinnerModel" editor="org.netbeans.modules.form.editors2.SpinnerModelEditor">
-              <SpinnerModel initial="1795574757268" stepSize="5" type="date"/>
+              <SpinnerModel initial="now" stepSize="5" type="date"/>
             </Property>
           </Properties>
         </Component>
