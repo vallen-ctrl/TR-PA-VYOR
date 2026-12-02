@@ -383,7 +383,7 @@ public class AddBarang extends javax.swing.JPanel {
         );
 
         jLabel9.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
-        jLabel9.setText("Tanggal Pesan (yyyy/MM/dd)");
+        jLabel9.setText("Tanggal Pesan (MM/dd/yyyy)");
 
         InputDateTanggalPesan.setModel(new javax.swing.SpinnerDateModel());
 
@@ -407,7 +407,7 @@ public class AddBarang extends javax.swing.JPanel {
         );
 
         jLabel10.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
-        jLabel10.setText("Tanggal Masuk (yyyy/MM/dd)");
+        jLabel10.setText("Tanggal Masuk (MM/dd/yyyy)");
 
         InputDateTanggalMasuk.setModel(new javax.swing.SpinnerDateModel());
 
@@ -431,7 +431,7 @@ public class AddBarang extends javax.swing.JPanel {
         );
 
         jLabel11.setFont(new java.awt.Font("Liberation Sans", 0, 18)); // NOI18N
-        jLabel11.setText("Tanggal Kadaluarsa (yyyy/MM/dd)");
+        jLabel11.setText("Tanggal Kadaluarsa (MM/dd/yyyy)");
 
         InputDateTanggalKadaluarsa.setModel(new javax.swing.SpinnerDateModel());
 
