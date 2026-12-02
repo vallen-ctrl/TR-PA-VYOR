@@ -65,8 +65,8 @@ public class Transaksi extends javax.swing.JFrame {
             this.ButtonSetQris.setBackground(Color.decode(HexSelected));
         }
     }
-    
-    private void toCustomer(){
+
+    private void toCustomer() {
         customer next = new customer();
         next.setSize(this.getSize());
         next.setLocation(this.getLocation());
@@ -136,11 +136,9 @@ public class Transaksi extends javax.swing.JFrame {
         javax.swing.KeyStroke f2Key = javax.swing.KeyStroke.getKeyStroke(
                 java.awt.event.KeyEvent.VK_F2, 0);
         javax.swing.KeyStroke f3Key = javax.swing.KeyStroke.getKeyStroke(
-                java.awt.event.KeyEvent.VK_F3,0);
+                java.awt.event.KeyEvent.VK_F3, 0);
         javax.swing.KeyStroke f4Key = javax.swing.KeyStroke.getKeyStroke(
                 java.awt.event.KeyEvent.VK_F4, 0);
-        javax.swing.KeyStroke f5Key = javax.swing.KeyStroke.getKeyStroke(
-                java.awt.event.KeyEvent.VK_F5, 0);
 
         this.getRootPane().registerKeyboardAction(
                 e -> this.lakukanPembayaran(),
@@ -159,7 +157,7 @@ public class Transaksi extends javax.swing.JFrame {
                 f2Key,
                 javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
         );
-        
+
         this.getRootPane().registerKeyboardAction(
                 e -> this.toCustomer(),
                 f3Key,
@@ -167,14 +165,8 @@ public class Transaksi extends javax.swing.JFrame {
         );
 
         this.getRootPane().registerKeyboardAction(
-                e -> this.toRiwayatTransaksi(),
-                f4Key,
-                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
-        );
-
-        this.getRootPane().registerKeyboardAction(
                 e -> this.bukaLayar2(),
-                f5Key,
+                f4Key,
                 javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
         );
     }
@@ -729,8 +721,25 @@ public class Transaksi extends javax.swing.JFrame {
         this.jumlahBarang.addActionListener(e -> tambahBarangKeTabel());
         this.jButton1.addActionListener(e -> cariCustomerDanVoucher());
 
-//      Menghubungkan tombol "Bayar Sekarang" ke proses pembayaran (Cash / QRIS)
+//      Enter di kolom "Di bayar" langsung memproses pembayaran
         this.ButtonBayarSekarang.addActionListener(e -> prosesBayarSekarang());
+        this.InputTextUangBayar.addActionListener(e -> {
+            String clean = this.InputTextUangBayar.getText().replaceAll("[^0-9]", "");
+            this.JumlahDibayar = clean.isEmpty() ? BigDecimal.ZERO : new BigDecimal(clean);
+            this.renderUang();
+            this.lakukanPembayaran();
+        });
+
+        // Enter saat fokus di tabel keranjang juga memproses pembayaran
+        javax.swing.KeyStroke enterTabel = javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ENTER, 0);
+        this.Tabel.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(enterTabel, "bayarSekarang");
+        this.Tabel.getActionMap().put("bayarSekarang", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                lakukanPembayaran();
+            }
+        });
+
         this.hitungTotalBelanja();
     }
 
@@ -1056,6 +1065,12 @@ public class Transaksi extends javax.swing.JFrame {
 
         jPanel7.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0), 2));
 
+        kodeBarang.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyPressed(java.awt.event.KeyEvent evt) {
+                kodeBarangKeyPressed(evt);
+            }
+        });
+
         jLabel21.setText("Kode barang (space untuk mencari)");
 
         javax.swing.GroupLayout jPanel8Layout = new javax.swing.GroupLayout(jPanel8);
@@ -1319,7 +1334,7 @@ public class Transaksi extends javax.swing.JFrame {
                                     .addGroup(jPanel15Layout.createSequentialGroup()
                                         .addComponent(jLabel32)
                                         .addGap(102, 102, 102)
-                                        .addComponent(jLabel37, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                                        .addComponent(jLabel37, javax.swing.GroupLayout.DEFAULT_SIZE, 4, Short.MAX_VALUE))
                                     .addGroup(jPanel15Layout.createSequentialGroup()
                                         .addGroup(jPanel15Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                                             .addComponent(jLabel27, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
@@ -1431,7 +1446,7 @@ public class Transaksi extends javax.swing.JFrame {
         jButton10.setText("Member (F3)");
         jButton10.addActionListener(this::jButton10ActionPerformed);
 
-        ButtonBukaLayar2.setText("Buka Layar 2 (F5)");
+        ButtonBukaLayar2.setText("Buka Layar 2 (F4)");
         ButtonBukaLayar2.addActionListener(this::ButtonBukaLayar2ActionPerformed);
 
         javax.swing.GroupLayout jPanel17Layout = new javax.swing.GroupLayout(jPanel17);
@@ -1594,6 +1609,19 @@ public class Transaksi extends javax.swing.JFrame {
     private void jButton10ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton10ActionPerformed
         this.toCustomer();
     }//GEN-LAST:event_jButton10ActionPerformed
+
+    private void kodeBarangKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_kodeBarangKeyPressed
+        if (evt.getKeyCode() == java.awt.event.KeyEvent.VK_SPACE) {
+            evt.consume(); // mencegah spasi masuk ke field kodeBarang
+
+            String kode = kodeBarang.getText().trim();
+            kodeBarang.setText(kode);
+
+            if (!kode.isEmpty()) {
+                this.tambahBarangKeTabel();// sesuaikan dengan nama method pencarian barang di Transaksi.java
+            }
+        }
+    }//GEN-LAST:event_kodeBarangKeyPressed
 
     /**
      * @param args the command line arguments
