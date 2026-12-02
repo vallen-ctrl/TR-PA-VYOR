@@ -54,6 +54,7 @@ public class Transaksi extends javax.swing.JFrame {
     private Integer activeVoucherId = null;
     private BigDecimal persenDiskonAktif = BigDecimal.ZERO;
     private BigDecimal activeDiskonVoucher = BigDecimal.ZERO;
+    private utils.Ean eanChek = new utils.Ean();
 
     private void SetMetodePembayaran(boolean isTunai) {
         this.isTunai = isTunai;
@@ -1126,6 +1127,9 @@ public class Transaksi extends javax.swing.JFrame {
             public void keyPressed(java.awt.event.KeyEvent evt) {
                 kodeBarangKeyPressed(evt);
             }
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                kodeBarangKeyReleased(evt);
+            }
         });
 
         jLabel21.setText("Kode barang (space untuk mencari)");
@@ -1670,8 +1674,15 @@ public class Transaksi extends javax.swing.JFrame {
     private void kodeBarangKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_kodeBarangKeyPressed
         if (evt.getKeyCode() == java.awt.event.KeyEvent.VK_SPACE) {
             evt.consume(); // mencegah spasi masuk ke field kodeBarang
-
             String kode = kodeBarang.getText().trim();
+            if (!kode.isEmpty()) {
+                if (!this.eanChek.validateEan(kode)) {
+                    this.kodeBarang.setBackground(new java.awt.Color(255, 200, 200));
+                } else {
+                    this.kodeBarang.setBackground(java.awt.Color.WHITE);
+                }
+            }
+
             kodeBarang.setText(kode);
 
             if (!kode.isEmpty()) {
@@ -1683,6 +1694,18 @@ public class Transaksi extends javax.swing.JFrame {
     private void kodeBarangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_kodeBarangActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_kodeBarangActionPerformed
+
+    private void kodeBarangKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_kodeBarangKeyReleased
+                String kode = kodeBarang.getText().trim();
+        if (!kode.isEmpty()) {
+            if (!this.eanChek.validateEan(kode)) {
+                this.kodeBarang.setBackground(new java.awt.Color(255, 200, 200));
+            } else {
+                this.kodeBarang.setBackground(java.awt.Color.WHITE);
+            }
+        }
+
+    }//GEN-LAST:event_kodeBarangKeyReleased
 
     /**
      * @param args the command line arguments
