@@ -21,7 +21,7 @@ public class products extends model {
         ResultSet rs = this.select("DISTINCT products.nomor")
                 .innerJoin("product_batches", "product_batches.product_id = products.id")
                 .where(
-                        "product_batches.qty_sisa > 0",
+                        "products.stok > 0",
                         "AND product_batches.tanggal_kadaluarsa >= CURDATE()",
                         "AND product_batches.tanggal_kadaluarsa <= DATE_ADD(CURDATE(), INTERVAL 3 MONTH)",
                         "AND dihapus = 0"

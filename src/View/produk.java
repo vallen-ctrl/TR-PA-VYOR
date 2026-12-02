@@ -153,6 +153,7 @@ public class produk extends javax.swing.JFrame {
     }
 
     private void search() {
+        System.out.println("Start Search");
         int selectedKategoris = this.ComboBoxCategories.getSelectedIndex();
         Integer idKategori;
         if (selectedKategoris == 0) {
@@ -182,6 +183,7 @@ public class produk extends javax.swing.JFrame {
         this.renderTabel();
         this.renderCategory();
         this.setTableMouseListener();
+        
         this.setWarning();
     }
 
