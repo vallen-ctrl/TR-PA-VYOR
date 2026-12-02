@@ -276,10 +276,7 @@ public class customer extends JFrame {
             } else {
                 galat("Gagal Mengubah", "Data customer tidak ditemukan atau gagal diubah.");
             }
-        }catch(SQLIntegrityConstraintViolationException e){
-            this.dialog.error(this, "Terjadi duplikasi. Nomor telah digunakan");
-        } 
-        catch (Exception e) {
+        }catch (Exception e) {
             galat("Gagal Mengubah", e.getMessage());
         }
     }
