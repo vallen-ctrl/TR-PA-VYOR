@@ -23,6 +23,7 @@ import javax.swing.event.TableModelListener;
 import utils.Dialog;
 import java.awt.event.ItemEvent;
 import javax.swing.KeyStroke;
+import utils.Text;
 
 /**
  *
@@ -37,6 +38,7 @@ public class produk extends javax.swing.JFrame {
     private Dialog dialog = new Dialog();
     private List<categoriesInterface> categories = new ArrayList<>();
     private List<productInterface> produk = new ArrayList<>();
+    private Text tx = new Text();
 
     private void toDetailProduk(long id) {
         detail_produk next = new detail_produk(String.valueOf(id));
@@ -44,6 +46,37 @@ public class produk extends javax.swing.JFrame {
         next.setLocation(this.getLocation());
         next.setVisible(true);
         this.dispose();
+    }
+
+    private void setWarning() {
+        //stokKadaluarsa
+        StringBuilder stokKadaluarsa = new StringBuilder();
+        StringBuilder StokHabis = new StringBuilder();
+        
+        stokKadaluarsa.append("List barang: ");
+        StokHabis.append("List Barang: ");
+        List<String> kadaluarsa;
+        List<String> menipis;
+        try {
+            kadaluarsa = this.produkController.getProdukMendekatiKadaluarsa();
+            menipis = this.produkController.getProdukMendekatiStokHabis();
+            for (String stok : kadaluarsa) {
+                stokKadaluarsa.append(stok).append(", ");
+            }
+
+            for (String stok : menipis) {
+                StokHabis.append(stok).append(", ");
+            }
+
+            
+            this.ChangeBarangKadaluarsa.setText(String.valueOf(kadaluarsa.size()));
+            this.ChangeBarangStokMenipis.setText(String.valueOf(menipis.size()));
+            this.ChangeListBarangKadaluarsa.setText(stokKadaluarsa.toString());
+            this.ChangeListBarangStokMenipis.setText(StokHabis.toString());
+        } catch (SQLException ex) {
+            System.getLogger(produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+
     }
 
     private void setTableMouseListener() {
@@ -85,10 +118,10 @@ public class produk extends javax.swing.JFrame {
             if (selectedItems <= 0) {
                 this.model.addRow(
                         new Object[]{prod.nomor, prod.nama, prod.String_categories,
-                            prod.stok, prod.satuan, prod.harga_jual,
+                            prod.stok, prod.satuan, this.tx.formatUang(prod.harga_jual),
                             prod.String_supplier, prod.terakhir_disuppli}
                 );
-            } else if (selectedItems <= this.ComboBoxCategories.getItemCount()-2 && this.categories.get(selectedItems-1).name.equals(prod.String_categories)) { //unuk apply kalau terjadi perubahan
+            } else if (selectedItems <= this.ComboBoxCategories.getItemCount() - 2 && this.categories.get(selectedItems - 1).name.equals(prod.String_categories)) { //unuk apply kalau terjadi perubahan
                 this.model.addRow(
                         new Object[]{prod.nomor, prod.nama, prod.String_categories,
                             prod.stok, prod.satuan, prod.harga_jual,
@@ -149,6 +182,7 @@ public class produk extends javax.swing.JFrame {
         this.renderTabel();
         this.renderCategory();
         this.setTableMouseListener();
+        this.setWarning();
     }
 
     private void toTransaksi() {
@@ -206,13 +240,13 @@ public class produk extends javax.swing.JFrame {
         jLabel6 = new javax.swing.JLabel();
         jPanel5 = new javax.swing.JPanel();
         jLabel7 = new javax.swing.JLabel();
-        jLabel8 = new javax.swing.JLabel();
+        ChangeBarangKadaluarsa = new javax.swing.JLabel();
         jLabel9 = new javax.swing.JLabel();
-        jLabel10 = new javax.swing.JLabel();
+        ChangeBarangStokMenipis = new javax.swing.JLabel();
         jLabel11 = new javax.swing.JLabel();
         jLabel12 = new javax.swing.JLabel();
-        jLabel13 = new javax.swing.JLabel();
-        jLabel14 = new javax.swing.JLabel();
+        ChangeListBarangStokMenipis = new javax.swing.JLabel();
+        ChangeListBarangKadaluarsa = new javax.swing.JLabel();
         ChangeTextLabelDitemukan = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
         TabelProduk = new javax.swing.JTable();
@@ -323,17 +357,17 @@ public class produk extends javax.swing.JFrame {
         jLabel7.setForeground(new java.awt.Color(255, 51, 51));
         jLabel7.setText("Mendekati Kadaluarsa:");
 
-        jLabel8.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
-        jLabel8.setForeground(new java.awt.Color(255, 51, 51));
-        jLabel8.setText("000");
+        ChangeBarangKadaluarsa.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
+        ChangeBarangKadaluarsa.setForeground(new java.awt.Color(255, 51, 51));
+        ChangeBarangKadaluarsa.setText("000");
 
         jLabel9.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
         jLabel9.setForeground(new java.awt.Color(255, 51, 51));
         jLabel9.setText("Stok Menipis:");
 
-        jLabel10.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
-        jLabel10.setForeground(new java.awt.Color(255, 51, 51));
-        jLabel10.setText("000");
+        ChangeBarangStokMenipis.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
+        ChangeBarangStokMenipis.setForeground(new java.awt.Color(255, 51, 51));
+        ChangeBarangStokMenipis.setText("000");
 
         jLabel11.setFont(new java.awt.Font("Monospaced", 1, 18)); // NOI18N
         jLabel11.setForeground(new java.awt.Color(255, 51, 51));
@@ -343,11 +377,11 @@ public class produk extends javax.swing.JFrame {
         jLabel12.setForeground(new java.awt.Color(255, 51, 51));
         jLabel12.setText("Barang");
 
-        jLabel13.setText("List Barang: ");
-        jLabel13.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+        ChangeListBarangStokMenipis.setText("List Barang: ");
+        ChangeListBarangStokMenipis.setVerticalAlignment(javax.swing.SwingConstants.TOP);
 
-        jLabel14.setText("List Barang: ");
-        jLabel14.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+        ChangeListBarangKadaluarsa.setText("List Barang: ");
+        ChangeListBarangKadaluarsa.setVerticalAlignment(javax.swing.SwingConstants.TOP);
 
         javax.swing.GroupLayout jPanel5Layout = new javax.swing.GroupLayout(jPanel5);
         jPanel5.setLayout(jPanel5Layout);
@@ -359,19 +393,19 @@ public class produk extends javax.swing.JFrame {
                     .addGroup(jPanel5Layout.createSequentialGroup()
                         .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 236, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jLabel8)
+                        .addComponent(ChangeBarangKadaluarsa)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(jLabel11))
-                    .addComponent(jLabel14, javax.swing.GroupLayout.DEFAULT_SIZE, 357, Short.MAX_VALUE))
+                    .addComponent(ChangeListBarangKadaluarsa, javax.swing.GroupLayout.DEFAULT_SIZE, 357, Short.MAX_VALUE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 61, Short.MAX_VALUE)
                 .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel5Layout.createSequentialGroup()
                         .addComponent(jLabel9)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jLabel10)
+                        .addComponent(ChangeBarangStokMenipis)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(jLabel12, javax.swing.GroupLayout.PREFERRED_SIZE, 92, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addComponent(jLabel13, javax.swing.GroupLayout.PREFERRED_SIZE, 290, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(ChangeListBarangStokMenipis, javax.swing.GroupLayout.PREFERRED_SIZE, 290, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addGap(27, 27, Short.MAX_VALUE))
         );
         jPanel5Layout.setVerticalGroup(
@@ -380,15 +414,15 @@ public class produk extends javax.swing.JFrame {
                 .addContainerGap()
                 .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel7)
-                    .addComponent(jLabel8)
+                    .addComponent(ChangeBarangKadaluarsa)
                     .addComponent(jLabel9)
-                    .addComponent(jLabel10)
+                    .addComponent(ChangeBarangStokMenipis)
                     .addComponent(jLabel11)
                     .addComponent(jLabel12))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel13, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel14, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(ChangeListBarangStokMenipis, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(ChangeListBarangKadaluarsa, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
 
@@ -585,6 +619,10 @@ public class produk extends javax.swing.JFrame {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JToggleButton ButtonToTransaksi;
+    private javax.swing.JLabel ChangeBarangKadaluarsa;
+    private javax.swing.JLabel ChangeBarangStokMenipis;
+    private javax.swing.JLabel ChangeListBarangKadaluarsa;
+    private javax.swing.JLabel ChangeListBarangStokMenipis;
     private javax.swing.JLabel ChangeTextLabelDitemukan;
     private javax.swing.JComboBox<String> ComboBoxCategories;
     private javax.swing.JTextField InputNomorAtauNamaBarang;
@@ -592,16 +630,12 @@ public class produk extends javax.swing.JFrame {
     private javax.swing.JLabel TextDateTimeNow;
     private javax.swing.JLabel TextDayNow;
     private javax.swing.JLabel jLabel1;
-    private javax.swing.JLabel jLabel10;
     private javax.swing.JLabel jLabel11;
     private javax.swing.JLabel jLabel12;
-    private javax.swing.JLabel jLabel13;
-    private javax.swing.JLabel jLabel14;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
     private javax.swing.JLabel jLabel7;
-    private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;

@@ -30,6 +30,14 @@ public class ProdukController {
         return prod.getAll(null, null);
     }
     
+    public List<String> getProdukMendekatiKadaluarsa() throws SQLException{
+        return this.prod.getNomorMendekatiKadaluarsa();
+    }
+    
+    public List<String> getProdukMendekatiStokHabis() throws SQLException{
+        return this.prod.getNomorStokRendah();
+    }
+    
     public List<productInterface> getByNumberAndIdKategori(String number, Integer idKategori) throws SQLException {
         return prod.getAll(number, idKategori);
     }
@@ -91,6 +99,10 @@ public class ProdukController {
             throw new IllegalArgumentException("Qty kosong mohon di isi");
         this.batch.addbatch(dataBatch);
         this.prod.tambahStok(produk.id, batch.qty_sisa, batch.qty, batch.tanggal_kadaluarsa, batch.harga_beli);
+    }
+    
+    public void kurangiStok(int idProduk, int StokSetelahDikurangi) throws SQLException{
+        this.prod.updateOnce("stok", String.valueOf(StokSetelahDikurangi)).where("id = "+idProduk).execute();
     }
 
     public void tambahStokProduk(String nomor, String nama, Integer categoryId, String satuan,

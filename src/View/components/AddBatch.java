@@ -67,7 +67,7 @@ public class AddBatch extends javax.swing.JPanel {
         );
         
         try {
-            boolean isConfirmation = this.dialog.confirm(this, "Apakah anda sudah yakin?");
+            boolean isConfirmation = this.dialog.confirm(this, "Apakah anda sudah yakin? Penambahan barang tidak dapat diEdit atau dihapus saat berhasil ditambahkan");
             if(isConfirmation){
                 this.produkController.tambahBatch(this.NomorBarang, batch);
                 this.dialog.info(this, "Berhasil menambahkan produk");

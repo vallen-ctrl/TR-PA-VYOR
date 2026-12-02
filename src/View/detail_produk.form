@@ -441,15 +441,16 @@
         <Component class="javax.swing.JTable" name="TabelBatches">
           <Properties>
             <Property name="model" type="javax.swing.table.TableModel" editor="org.netbeans.modules.form.editors2.TableModelEditor">
-              <Table columnCount="8" rowCount="4">
-                <Column editable="true" title="Tanggal Masuk" type="java.lang.Object"/>
-                <Column editable="true" title="Tanggal Pembelian" type="java.lang.Object"/>
+              <Table columnCount="9" rowCount="4">
+                <Column editable="false" title="Tanggal Masuk" type="java.lang.Object"/>
+                <Column editable="false" title="Tanggal Pembelian" type="java.lang.Object"/>
                 <Column editable="false" title="Lama Perjalanan" type="java.lang.Object"/>
                 <Column editable="false" title="Alamat Supplier" type="java.lang.Object"/>
                 <Column editable="false" title="Nama" type="java.lang.Object"/>
-                <Column editable="true" title="Harga Beli" type="java.lang.Object"/>
-                <Column editable="true" title="QTY" type="java.lang.Object"/>
-                <Column editable="true" title="Kadaluarsa" type="java.lang.Object"/>
+                <Column editable="false" title="Harga Beli" type="java.lang.Object"/>
+                <Column editable="false" title="QTY" type="java.lang.Object"/>
+                <Column editable="false" title="Kadaluarsa" type="java.lang.Object"/>
+                <Column editable="false" title="Ditangani" type="java.lang.Object"/>
               </Table>
             </Property>
             <Property name="columnModel" type="javax.swing.table.TableColumnModel" editor="org.netbeans.modules.form.editors2.TableColumnModelEditor">
@@ -490,6 +491,11 @@
                   <Renderer/>
                 </Column>
                 <Column maxWidth="-1" minWidth="-1" prefWidth="-1" resizable="true">
+                  <Title/>
+                  <Editor/>
+                  <Renderer/>
+                </Column>
+                <Column maxWidth="150" minWidth="-1" prefWidth="-1" resizable="true">
                   <Title/>
                   <Editor/>
                   <Renderer/>

@@ -17,9 +17,12 @@ import Controller.ProdukController;
 import Model.interfaces.categoriesInterface;
 import View.components.AddBatch;
 import View.components.AddCategories;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import utils.Dialog;
 
 /**
@@ -40,6 +43,53 @@ public class detail_produk extends javax.swing.JFrame {
     private List<categoriesInterface> categoris = new ArrayList<>();
     private Text tx = new Text();
     private Dialog dialog = new Dialog();
+    
+    private void ShowDialogConfirmationDitangani(int indexTabel){
+        String pesan = "Apakah anda yakin akan menangani ini batch dengan tanggal Kadaluarsa %s ? \nStok akan langsung berkurang jika anda yakin".formatted(this.TabelBatches.getValueAt(indexTabel, 7));
+        boolean isConfrim = this.dialog.confirm(this, pesan);
+        int stokBerkurang = this.getproduk.stok - (int)this.TabelBatches.getValueAt(indexTabel, 6);
+        if(isConfrim){
+            if(stokBerkurang < 0){
+                this.dialog.error(this, "EROR karena ketika dikurang stok menjadi kurang dari 0");
+                return;
+            }
+            this.getproduk.stok = stokBerkurang;
+            System.out.println("Stok sekarang = " + this.getproduk.stok);
+            try {
+                this.produk.kurangiStok(this.getproduk.id, stokBerkurang);
+                this.detControler.updateDitangani(String.valueOf(this.batch.get(indexTabel).id), true);
+                this.getFromModel();
+                this.renderTabel();
+                this.initComponentsText();
+                System.out.println("Update berhasil");
+            } catch (SQLException ex) {
+                this.dialog.error(this, ex.getMessage());
+                System.getLogger(detail_produk.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            }
+        }
+        
+    }
+    
+    private void setTableMouseListener() {
+        this.TabelBatches.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e)) {
+                    return;
+                }
+
+                int viewRow = TabelBatches.rowAtPoint(e.getPoint());
+                if (viewRow < 0) {
+                    return;
+                }
+
+                int modelRow = TabelBatches.convertRowIndexToModel(viewRow);
+                System.out.println("Klik index -> "+modelRow);
+                ShowDialogConfirmationDitangani(modelRow);
+                
+            }
+        });
+    }
 
     private void renderTabel() {
         this.model.setRowCount(0);
@@ -47,10 +97,11 @@ public class detail_produk extends javax.swing.JFrame {
             this.batch = this.detControler.getBatches(this.getproduk.id);
             for (product_batchInterface items : this.batch) {
                 int lamaPerjalanan = (int) ChronoUnit.DAYS.between(items.tanggal_pemesanan, items.tanggal_masuk);
+                String ditangani = items.ditangani ? "Sudah" : "Belum";
                 this.model.addRow(
                         new Object[]{items.tanggal_masuk.toString(), items.tanggal_pemesanan.toString(),
                             String.valueOf(lamaPerjalanan), items.alamatSupplier,
-                            items.supplierName, items.harga_beli, items.qty, items.tanggal_kadaluarsa.toString()
+                            items.supplierName, items.harga_beli, items.qty, items.tanggal_kadaluarsa.toString(), ditangani
                         }
                 );
             }
@@ -137,6 +188,7 @@ public class detail_produk extends javax.swing.JFrame {
         this.dialog.show(this, "Tambah Batch", batch, true);
         this.getFromModel();
         this.renderTabel();
+        
         this.initComponentsText();
     }
 
@@ -149,6 +201,7 @@ public class detail_produk extends javax.swing.JFrame {
         this.ChangeTextStokSekarang.setText(this.getproduk.stok.toString());
         this.renderCategory();
         this.ComboBoxCategori.setSelectedItem(this.getproduk.String_categories);
+        
     }
     
     private void getFromModel(){
@@ -172,6 +225,7 @@ public class detail_produk extends javax.swing.JFrame {
         this.renderTabel();
         this.initComponentsText();
         this.nomorProdukTemp = nomorProduk;
+        this.setTableMouseListener();
     }
 
     public detail_produk() {
@@ -479,17 +533,17 @@ public class detail_produk extends javax.swing.JFrame {
 
         TabelBatches.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {null, null, null, null, null, null, null, null},
-                {null, null, null, null, null, null, null, null},
-                {null, null, null, null, null, null, null, null},
-                {null, null, null, null, null, null, null, null}
+                {null, null, null, null, null, null, null, null, null},
+                {null, null, null, null, null, null, null, null, null},
+                {null, null, null, null, null, null, null, null, null},
+                {null, null, null, null, null, null, null, null, null}
             },
             new String [] {
-                "Tanggal Masuk", "Tanggal Pembelian", "Lama Perjalanan", "Alamat Supplier", "Nama", "Harga Beli", "QTY", "Kadaluarsa"
+                "Tanggal Masuk", "Tanggal Pembelian", "Lama Perjalanan", "Alamat Supplier", "Nama", "Harga Beli", "QTY", "Kadaluarsa", "Ditangani"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                true, true, false, false, false, true, true, true
+                false, false, false, false, false, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -499,6 +553,7 @@ public class detail_produk extends javax.swing.JFrame {
         jScrollPane1.setViewportView(TabelBatches);
         if (TabelBatches.getColumnModel().getColumnCount() > 0) {
             TabelBatches.getColumnModel().getColumn(6).setMaxWidth(50);
+            TabelBatches.getColumnModel().getColumn(8).setMaxWidth(150);
         }
 
         ButtonHapusBarang.setText("Hapus Barang");

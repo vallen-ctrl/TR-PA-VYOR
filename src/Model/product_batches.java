@@ -16,6 +16,8 @@ import java.util.List;
  * @author vallen
  */
 public class product_batches extends model {
+    
+    
 
     public void addbatch(product_batchInterface batch) throws SQLException {
         String[] Column = {

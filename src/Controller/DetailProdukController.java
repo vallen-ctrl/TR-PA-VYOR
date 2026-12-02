@@ -21,6 +21,10 @@ public class DetailProdukController {
     public productInterface getProdukByNumber(String Number) throws SQLException{
         return this.prod.getProductByNumber(Number);
     }
+    
+    public int updateDitangani(String id, boolean ditangani) throws SQLException{
+        return this.batch.updateOnce("ditangani", String.valueOf(ditangani? 1:0)).where("id = "+id).execute();
+    }
     public List<product_batchInterface> getBatches(int produkId) throws SQLException{
         return this.batch.get(produkId);
     }

@@ -15,6 +15,47 @@ import java.util.Date;
  */
 public class products extends model {
 
+    public List<String> getNomorMendekatiKadaluarsa() throws SQLException {
+        List<String> hasil = new ArrayList<>();
+
+        ResultSet rs = this.select("DISTINCT products.nomor")
+                .innerJoin("product_batches", "product_batches.product_id = products.id")
+                .where(
+                        "product_batches.qty_sisa > 0",
+                        "AND product_batches.tanggal_kadaluarsa >= CURDATE()",
+                        "AND product_batches.tanggal_kadaluarsa <= DATE_ADD(CURDATE(), INTERVAL 3 MONTH)",
+                        "AND dihapus = 0"
+                )
+                .run();
+
+        while (rs.next()) {
+            hasil.add(rs.getString("nomor"));
+        }
+        rs.close();
+
+        return hasil;
+    }
+
+    public List<String> getNomorStokRendah() throws SQLException {
+        List<String> hasil = new ArrayList<>();
+
+        ResultSet rs = this.select("DISTINCT products.nomor")
+                .innerJoin("product_batches", "product_batches.product_id = products.id")
+                .where(
+                        "products.stok < 50",
+                        "AND product_batches.tanggal_masuk IS NOT NULL",
+                        "AND dihapus = 0"
+                )
+                .run();
+
+        while (rs.next()) {
+            hasil.add(rs.getString("nomor"));
+        }
+        rs.close();
+
+        return hasil;
+    }
+
     public int add(productInterface product) throws SQLException {
         String[] Column = {
             "nomor", "nama", "category_id",
