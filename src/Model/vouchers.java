@@ -39,21 +39,53 @@ public class vouchers extends model {
 
     public vouchersInterface getVoucherAktifByCustomer(int customerId, LocalDate tanggalCek) {
         LocalDate acuan = tanggalCek != null ? tanggalCek : LocalDate.now();
-        try {
-            ResultSet res = this.select()
-                    .where("customer_id = %d AND status = 'aktif' AND berlaku_dari <= '%s' AND berlaku_sampai >= '%s'"
-                            .formatted(customerId, acuan, acuan))
-                    .setLimit(1)
-                    .run();
-            if (res.next()) {
+        try (ResultSet res = this.select()
+                .where("customer_id = %d AND status = 'aktif' AND berlaku_dari <= '%s' AND berlaku_sampai >= '%s'"
+                        .formatted(customerId, acuan, acuan))
+                .setLimit(1)
+                .run()) {
+            if (res != null && res.next()) {
+                java.sql.Date mulai = res.getDate("berlaku_dari");
+                java.sql.Date sampai = res.getDate("berlaku_sampai");
                 return new vouchersInterface(
                         res.getInt("id"),
                         res.getInt("customer_id"),
                         res.getString("kode"),
                         res.getString("jenis"),
                         res.getBigDecimal("persen_diskon"),
-                        res.getDate("berlaku_dari").toLocalDate(),
-                        res.getDate("berlaku_sampai").toLocalDate(),
+                        mulai != null ? mulai.toLocalDate() : null,
+                        sampai != null ? sampai.toLocalDate() : null,
+                        res.getString("status")
+                );
+            }
+        } catch (SQLException ex) {
+            System.getLogger(vouchers.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        return null;
+    }
+
+    public vouchersInterface getVoucherValidByKodeDanCustomer(String kodeVoucher, int customerId, LocalDate tanggalCek) {
+        if (kodeVoucher == null || kodeVoucher.isBlank()) {
+            return null;
+        }
+        String kodeAman = kodeVoucher.trim().replace("'", "''");
+        LocalDate acuan = tanggalCek != null ? tanggalCek : LocalDate.now();
+        try (ResultSet res = this.select()
+                .where("kode = '%s' AND customer_id = %d AND status = 'aktif' AND berlaku_dari <= '%s' AND berlaku_sampai >= '%s'"
+                        .formatted(kodeAman, customerId, acuan, acuan))
+                .setLimit(1)
+                .run()) {
+            if (res != null && res.next()) {
+                java.sql.Date mulai = res.getDate("berlaku_dari");
+                java.sql.Date sampai = res.getDate("berlaku_sampai");
+                return new vouchersInterface(
+                        res.getInt("id"),
+                        res.getInt("customer_id"),
+                        res.getString("kode"),
+                        res.getString("jenis"),
+                        res.getBigDecimal("persen_diskon"),
+                        mulai != null ? mulai.toLocalDate() : null,
+                        sampai != null ? sampai.toLocalDate() : null,
                         res.getString("status")
                 );
             }

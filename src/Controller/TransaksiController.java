@@ -118,13 +118,21 @@ public class TransaksiController {
         return new RingkasanBelanja(subTotal, diskonVoucher, pajak, grandTotal);
     }
 
-    public HasilCekVoucherMember cekCustomerDanVoucher(int idMember, LocalDate tanggalTransaksi) {
-        customerInterface cust = new customers().getCustomerById(idMember);
+    public HasilCekVoucherMember cekCustomerDanVoucher(
+            String kodeMember,
+            String kodeVoucher,
+            LocalDate tanggalTransaksi
+    ) {
+        String kodeMemberBersih = kodeMember != null ? kodeMember.trim() : "";
+        customerInterface cust = !kodeMemberBersih.isEmpty()
+                ? new customers().getCustomerByKode(kodeMemberBersih)
+                : null;
+
         if (cust == null) {
             return new HasilCekVoucherMember(
                     false,
                     false,
-                    "Member dengan ID '" + idMember + "' tidak ditemukan!",
+                    "Member dengan kode '" + kodeMemberBersih + "' tidak ditemukan!",
                     null,
                     null,
                     "",
@@ -133,22 +141,63 @@ public class TransaksiController {
             );
         }
 
-        LocalDate hariIni = tanggalTransaksi != null ? tanggalTransaksi : LocalDate.now();
-        voucher validatorVoucher = new voucher();
-        boolean valid = cust.tanggal_lahir != null
-                && validatorVoucher.checkIsValidDate(hariIni, cust.tanggal_lahir);
-
-        if (!valid) {
+        String kodeVoucherBersih = kodeVoucher != null ? kodeVoucher.trim() : "";
+        if (kodeVoucherBersih.isEmpty()) {
             return new HasilCekVoucherMember(
                     true,
                     false,
-                    "Pelanggan tidak sedang dalam masa berlaku voucher ulang tahun.",
+                    "Data member ditemukan.",
                     cust,
                     null,
                     "",
                     null,
                     BigDecimal.ZERO
             );
+        }
+
+        LocalDate hariIni = tanggalTransaksi != null ? tanggalTransaksi : LocalDate.now();
+        vouchersInterface voucherValid = new vouchers()
+                .getVoucherValidByKodeDanCustomer(kodeVoucherBersih, cust.id, hariIni);
+
+        if (voucherValid == null) {
+            return new HasilCekVoucherMember(
+                    true,
+                    false,
+                    "Kode voucher tidak valid, sudah digunakan, atau sudah kedaluwarsa.",
+                    cust,
+                    null,
+                    kodeVoucherBersih,
+                    null,
+                    BigDecimal.ZERO
+            );
+        }
+
+        BigDecimal persen = (voucherValid.persen_diskon != null && voucherValid.persen_diskon.signum() > 0)
+                ? voucherValid.persen_diskon
+                : PERSEN_DISKON_VOUCHER;
+
+        return new HasilCekVoucherMember(
+                true,
+                true,
+                "Voucher valid! Diskon " + persen.stripTrailingZeros().toPlainString() + "% diterapkan.",
+                cust,
+                voucherValid.id,
+                voucherValid.kode,
+                voucherValid.berlaku_sampai,
+                persen
+        );
+    }
+
+    public String terbitkanVoucherSetelahTransaksi(int customerId, LocalDate tanggalTransaksi) {
+        customerInterface cust = new customers().getCustomerById(customerId);
+        if (cust == null || cust.tanggal_lahir == null) {
+            return "";
+        }
+
+        LocalDate hariIni = tanggalTransaksi != null ? tanggalTransaksi : LocalDate.now();
+        voucher validatorVoucher = new voucher();
+        if (!validatorVoucher.checkIsValidDate(hariIni, cust.tanggal_lahir)) {
+            return "";
         }
 
         int bulan = cust.tanggal_lahir.getMonthValue();
@@ -161,41 +210,21 @@ public class TransaksiController {
 
         vouchers voucherModel = new vouchers();
         vouchersInterface voucherAktif = voucherModel.getVoucherAktifByCustomer(cust.id, hariIni);
-
-        // Di dalam cekCustomerDanVoucher(...) pada Controller/TransaksiController.java:
-        String kode;
-        BigDecimal persen = PERSEN_DISKON_VOUCHER; // Fix 10%
         if (voucherAktif != null && voucherAktif.kode != null && !voucherAktif.kode.isBlank()) {
-            kode = voucherAktif.kode.trim();
-        } else {
-            kode = buatKodeVoucher();
-            voucherModel.add(new vouchersInterface(
-                    cust.id,
-                    kode,
-                    "ulang_tahun",
-                    persen,
-                    batasAwal,
-                    batasAkhir,
-                    "aktif"
-            ));
-            voucherAktif = voucherModel.getVoucherAktifByCustomer(cust.id, hariIni);
+            return voucherAktif.kode.trim();
         }
 
-        Integer idVoucher = (voucherAktif != null) ? voucherAktif.id : null;
-        LocalDate exp = (voucherAktif != null && voucherAktif.berlaku_sampai != null)
-                ? voucherAktif.berlaku_sampai
-                : batasAkhir;
-
-        return new HasilCekVoucherMember(
-                true,
-                true,
-                "Voucher ulang tahun aktif.",
-                cust,
-                idVoucher,
-                kode,
-                exp,
-                persen
-        );
+        String kodeBaru = buatKodeVoucher();
+        voucherModel.add(new vouchersInterface(
+                cust.id,
+                kodeBaru,
+                "ulang_tahun",
+                PERSEN_DISKON_VOUCHER,
+                batasAwal,
+                batasAkhir,
+                "aktif"
+        ));
+        return kodeBaru;
     }
 
     public HasilSimpanTransaksi simpanTransaksi(
@@ -368,7 +397,7 @@ public class TransaksiController {
         sb.append("Bayar      : ").append(formatRupiah(safeBayar)).append("\n");
         sb.append("Kembalian  : ").append(formatRupiah(safeKembalian)).append("\n");
 
-        if (safeDiskon.signum() > 0 && kodeVoucher != null && !kodeVoucher.isBlank()) {
+        if (kodeVoucher != null && !kodeVoucher.isBlank()) {
             sb.append("----------------------------------------\n");
             sb.append("Kode Voucher: ").append(kodeVoucher.trim()).append("\n");
         }

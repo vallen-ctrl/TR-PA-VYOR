@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -176,6 +177,7 @@ public class Transaksi extends javax.swing.JFrame {
         this.activeVoucherId = null;
         this.persenDiskonAktif = BigDecimal.ZERO;
         this.activeDiskonVoucher = BigDecimal.ZERO;
+        this.InputTextIdMember.setText("");
         this.InputTextVoucerKode.setText("");
         this.TextResultName.setText("-");
         this.TextResultTanggalLahir.setText("-");
@@ -187,11 +189,13 @@ public class Transaksi extends javax.swing.JFrame {
     }
 
     private void cariCustomerDanVoucher() {
-        String rawId = this.InputTextIdMember.getText().trim().replaceAll("[^0-9]", "");
-        if (rawId.isEmpty()) {
+        String kodeMember = this.InputTextIdMember.getText().trim();
+        String kodeVoucher = this.InputTextVoucerKode.getText().trim();
+
+        if (kodeMember.isEmpty()) {
             JOptionPane.showMessageDialog(
                     this,
-                    "Masukkan ID member terlebih dahulu!",
+                    "Masukkan kode member terlebih dahulu!",
                     "Peringatan",
                     JOptionPane.WARNING_MESSAGE
             );
@@ -199,8 +203,11 @@ public class Transaksi extends javax.swing.JFrame {
             return;
         }
 
-        int idMember = Integer.parseInt(rawId);
-        HasilCekVoucherMember hasil = transaksiController.cekCustomerDanVoucher(idMember, LocalDate.now());
+        HasilCekVoucherMember hasil = transaksiController.cekCustomerDanVoucher(
+                kodeMember,
+                kodeVoucher,
+                LocalDate.now()
+        );
 
         if (!hasil.ditemukan()) {
             resetInfoMember();
@@ -215,6 +222,9 @@ public class Transaksi extends javax.swing.JFrame {
         }
 
         this.activeCustomerId = hasil.customer().id;
+        this.InputTextIdMember.setText(
+                hasil.customer().kode != null ? hasil.customer().kode : kodeMember
+        );
         this.TextResultName.setText(hasil.customer().nama);
         this.TextResultTanggalLahir.setText(
                 hasil.customer().tanggal_lahir != null ? hasil.customer().tanggal_lahir.toString() : "-"
@@ -226,14 +236,22 @@ public class Transaksi extends javax.swing.JFrame {
             this.persenDiskonAktif = hasil.persenDiskon();
             this.InputTextVoucerKode.setText(hasil.kodeVoucher());
             this.TextResultExpierd.setText(
-                    hasil.berlakuSampai() != null ? hasil.berlakuSampai().toString() : "-"
+                    hasil.berlakuSampai() != null ? hasil.berlakuSampai().toString() : ""
             );
         } else {
             this.activeVoucherId = null;
             this.persenDiskonAktif = BigDecimal.ZERO;
             this.activeDiskonVoucher = BigDecimal.ZERO;
-            this.InputTextVoucerKode.setText("");
-            this.TextResultExpierd.setText("Tidak berlaku");
+            this.TextResultExpierd.setText("");
+
+            if (!kodeVoucher.isEmpty()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        hasil.pesan(),
+                        "Voucher Tidak Valid",
+                        JOptionPane.WARNING_MESSAGE
+                );
+            }
         }
 
         this.hitungTotalBelanja();
@@ -505,10 +523,12 @@ public class Transaksi extends javax.swing.JFrame {
                     ? this.activeDiskonVoucher
                     : BigDecimal.ZERO;
 
-            String kodeVoucherStruk = null;
-            if (diskonTransaksi.signum() > 0) {
-                String inputKode = (this.InputTextVoucerKode != null) ? this.InputTextVoucerKode.getText().trim() : "";
-                kodeVoucherStruk = !inputKode.isEmpty() ? inputKode : transaksiController.buatKodeVoucher();
+            String kodeVoucherBaru = "";
+            if (customerIdFinal != null) {
+                kodeVoucherBaru = transaksiController.terbitkanVoucherSetelahTransaksi(
+                        customerIdFinal,
+                        LocalDate.now()
+                );
             }
 
             String teksStruk = transaksiController.buatStruk(
@@ -521,7 +541,7 @@ public class Transaksi extends javax.swing.JFrame {
                     this.grandTotal,
                     bayar,
                     kembalian,
-                    kodeVoucherStruk
+                    kodeVoucherBaru
             );
 
             tampilkanDialogStruk(trx.kode, teksStruk);
@@ -645,25 +665,60 @@ public class Transaksi extends javax.swing.JFrame {
             if (nettoItem.compareTo(BigDecimal.ZERO) < 0) {
                 nettoItem = BigDecimal.ZERO;
             }
-            BigDecimal totalBaris = nettoItem.multiply(BigDecimal.valueOf(qty));
-            this.jTextField9.setText(formatUang(totalBaris));
 
             DefaultTableModel model = (DefaultTableModel) this.Tabel.getModel();
 
-            // Kolom 0..6: Kode, Nama, Jumlah, Satuan, Harga, Netto, Total
-            model.addRow(new Object[]{
-                nomorProduk,
-                namaProduk,
-                qty,
-                satuanProduk,
-                formatUang(hargaJual),
-                formatUang(nettoItem),
-                formatUang(totalBaris)
-            });
+            int rowExisting = -1;
+            for (int r = 0; r < model.getRowCount(); r++) {
+                Object kodeAda = model.getValueAt(r, 0);
+                if (kodeAda != null && nomorProduk != null && nomorProduk.equals(kodeAda.toString().trim())) {
+                    rowExisting = r;
+                    break;
+                }
+            }
+
+            if (rowExisting >= 0) {
+                int qtyLama = Integer.parseInt(
+                        String.valueOf(model.getValueAt(rowExisting, 2)).trim().replaceAll("[^0-9]", "")
+                );
+                int qtyBaru = qtyLama + qty;
+                if (qtyBaru > stokTersedia) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Stok tidak mencukupi! Stok tersedia: " + stokTersedia,
+                            "Stok Kurang",
+                            JOptionPane.WARNING_MESSAGE
+                    );
+                    this.jumlahBarang.requestFocusInWindow();
+                    return;
+                }
+
+                BigDecimal totalBaru = nettoItem.multiply(BigDecimal.valueOf(qtyBaru));
+                this.jTextField9.setText(formatUang(totalBaru));
+
+                model.setValueAt(qtyBaru, rowExisting, 2);
+                model.setValueAt(formatUang(hargaJual), rowExisting, 4);
+                model.setValueAt(formatUang(nettoItem), rowExisting, 5);
+                model.setValueAt(formatUang(totalBaru), rowExisting, 6);
+            } else {
+                BigDecimal totalBaris = nettoItem.multiply(BigDecimal.valueOf(qty));
+                this.jTextField9.setText(formatUang(totalBaris));
+
+                // Kolom 0..6: Kode, Nama, Jumlah, Satuan, Harga, Netto, Total
+                model.addRow(new Object[]{
+                    nomorProduk,
+                    namaProduk,
+                    qty,
+                    satuanProduk,
+                    formatUang(hargaJual),
+                    formatUang(nettoItem),
+                    formatUang(totalBaris)
+                });
+            }
 
             // Reset field input barang untuk item berikutnya
             this.kodeBarang.setText("");
-            this.jumlahBarang.setText("0");
+            this.jumlahBarang.setText("1");
             this.kodeBarang.requestFocusInWindow();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(
@@ -681,6 +736,7 @@ public class Transaksi extends javax.swing.JFrame {
     public Transaksi() {
         initComponents();
 
+        this.jumlahBarang.setText("1");
 //      Membungkus konten form dengan JScrollPane agar panel pembayaran di bagian
 //      bawah dapat di-scroll pada layar resolusi standar, sekaligus memaksa lebar
 //      form mengikuti lebar layar agar komponen di sisi kanan tidak terpotong.
@@ -1065,6 +1121,7 @@ public class Transaksi extends javax.swing.JFrame {
 
         jPanel7.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0), 2));
 
+        kodeBarang.addActionListener(this::kodeBarangActionPerformed);
         kodeBarang.addKeyListener(new java.awt.event.KeyAdapter() {
             public void keyPressed(java.awt.event.KeyEvent evt) {
                 kodeBarangKeyPressed(evt);
@@ -1622,6 +1679,10 @@ public class Transaksi extends javax.swing.JFrame {
             }
         }
     }//GEN-LAST:event_kodeBarangKeyPressed
+
+    private void kodeBarangActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_kodeBarangActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_kodeBarangActionPerformed
 
     /**
      * @param args the command line arguments
