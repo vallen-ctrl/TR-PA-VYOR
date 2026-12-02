@@ -14,7 +14,7 @@ import java.util.InputMismatchException;
  */
 public class voucher {
 
-    public Integer extensionDays = 3;
+    public Integer extensionDays = 0;
     public Integer Lenght = 4;
 
     public boolean chekDateStartEndNow(LocalDate timeNow, LocalDate timeStart, LocalDate timeEnd) {
