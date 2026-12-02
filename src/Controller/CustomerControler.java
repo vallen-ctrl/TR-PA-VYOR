@@ -21,13 +21,13 @@ public class CustomerControler {
     private static int nomorTerakhir = 0;
 
     // Ambil satu halaman customer
-    public List<customerInterface> getAll(int limit, int offset) {
-        return cust.getCustomer(limit, offset);
+    public List<customerInterface> getAll() {
+        return cust.getCustomer();
     }
 
     // Cari berdasarkan nama atau nomor HP (besar/kecil huruf tidak dibedakan)
     public List<customerInterface> cari(String kataKunci) {
-        List<customerInterface> semua = cust.getCustomer(1000, 0);
+        List<customerInterface> semua = cust.getCustomer();
         if (kataKunci == null || kataKunci.trim().isEmpty()) {
             return semua;
         }
@@ -44,7 +44,7 @@ public class CustomerControler {
     // Dictionary<String, Customer>: nomor HP -> customer
     public Map<String, customerInterface> getMapByNomorHp() {
         Map<String, customerInterface> peta = new HashMap<>();
-        for (customerInterface c : cust.getCustomer(1000, 0)) {
+        for (customerInterface c : cust.getCustomer()) {
             peta.put(c.nomorHp, c);
         }
         return peta;
@@ -53,7 +53,7 @@ public class CustomerControler {
     // Kode otomatis: C001, C002, ... ditambah 1 huruf pengaman dari Luhn
     public String buatKodeBaru() {
         int terbesar = nomorTerakhir;
-        for (customerInterface c : cust.getCustomer(1000, 0)) {
+        for (customerInterface c : cust.getCustomer()) {
             try {
                 int nomor = Integer.parseInt(c.kode.substring(1, 4));
                 if (nomor > terbesar) {

@@ -45,10 +45,10 @@ public class customers extends model {
         return 0;
     }
 
-    public List<customerInterface> getCustomer(int limit, int Offset) {
+    public List<customerInterface> getCustomer() {
         List<customerInterface> customer = new ArrayList<>();
         try {
-            ResultSet res = this.select().where("dihapus = 0").setLimit(limit).setOffset(Offset).run();
+            ResultSet res = this.select().where("dihapus = 0").run();
             while (res.next()) {
                 customer.add(new customerInterface(
                         res.getInt("id"),

@@ -24,6 +24,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
+import java.sql.SQLIntegrityConstraintViolationException;
 
 /**
  * Tampilan Customer.
@@ -34,6 +35,7 @@ import javax.swing.table.DefaultTableModel;
 public class customer extends JFrame {
 
     private final CustomerControler controller = new CustomerControler();
+    private final utils.Dialog dialog = new utils.Dialog();
 
     private final DefaultTableModel modelTabel = new DefaultTableModel(
             new String[]{"Kode", "Nama", "Tanggal Lahir", "Nomor HP", "Tanggal Daftar"}, 0) {
@@ -144,7 +146,7 @@ public class customer extends JFrame {
 
     // ---------- DATA ----------
     private void muatData() {
-        isiTabel(controller.getAll(1000, 0));
+        isiTabel(controller.getAll());
     }
 
     private void isiTabel(List<customerInterface> data) {
@@ -229,7 +231,7 @@ public class customer extends JFrame {
             return;
         }
 
-        for (customerInterface c : controller.getAll(1000, 0)) {
+        for (customerInterface c : controller.getAll()) {
             if (c.nama.equalsIgnoreCase(nama) || c.nomorHp.equals(hp)) {
                 galat("Gagal Menambah Customer",
                         "Customer gagal ditambahkan karena nama atau No HP sudah terdaftar atas nama "
@@ -274,7 +276,10 @@ public class customer extends JFrame {
             } else {
                 galat("Gagal Mengubah", "Data customer tidak ditemukan atau gagal diubah.");
             }
-        } catch (Exception e) {
+        }catch(SQLIntegrityConstraintViolationException e){
+            this.dialog.error(this, "Terjadi duplikasi. Nomor telah digunakan");
+        } 
+        catch (Exception e) {
             galat("Gagal Mengubah", e.getMessage());
         }
     }

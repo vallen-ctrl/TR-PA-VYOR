@@ -30,9 +30,9 @@ public final class Dialog {
         return hasil == JOptionPane.YES_OPTION;
     }
 
-    public String input(Component parent, String pesan) {
-        return JOptionPane.showInputDialog(parent, pesan, TITLE_APP, JOptionPane.QUESTION_MESSAGE);
-    }
+//    public String input(Component parent, String pesan) {
+//        return JOptionPane.showInputDialog(parent, pesan, TITLE_APP, JOptionPane.QUESTION_MESSAGE);
+//    }
 
     public JDialog show(Component parent, String judul, JPanel konten, boolean modal) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
