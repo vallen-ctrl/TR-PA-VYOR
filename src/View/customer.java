@@ -16,7 +16,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -24,7 +23,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
-import java.sql.SQLIntegrityConstraintViolationException;
+import utils.Dialog;
 
 /**
  * Tampilan Customer.
@@ -35,7 +34,7 @@ import java.sql.SQLIntegrityConstraintViolationException;
 public class customer extends JFrame {
 
     private final CustomerControler controller = new CustomerControler();
-    private final utils.Dialog dialog = new utils.Dialog();
+    private final Dialog dialog = new Dialog();
 
     private final DefaultTableModel modelTabel = new DefaultTableModel(
             new String[]{"Kode", "Nama", "Tanggal Lahir", "Nomor HP", "Tanggal Daftar"}, 0) {
@@ -67,7 +66,6 @@ public class customer extends JFrame {
         muatData();
     }
 
-   
     private void susunTampilan() {
         JLabel judul = new JLabel("Customer");
         judul.setFont(new Font("SansSerif", Font.BOLD, 30));
@@ -101,16 +99,20 @@ public class customer extends JFrame {
         JButton tombolUbah = new JButton("Ubah");
         JButton tombolHapus = new JButton("Hapus");
         JButton tombolKosongkan = new JButton("Kosongkan");
+        JButton tombolKeluar = new JButton("Keluar");
+
         tombolTambah.addActionListener(e -> tambah());
         tombolUbah.addActionListener(e -> ubah());
         tombolHapus.addActionListener(e -> hapus());
         tombolKosongkan.addActionListener(e -> kosongkan());
+        tombolKeluar.addActionListener(e -> keluar());
 
         JPanel tombol = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
         tombol.add(tombolTambah);
         tombol.add(tombolUbah);
         tombol.add(tombolHapus);
         tombol.add(tombolKosongkan);
+        tombol.add(tombolKeluar);
         tombol.add(labelTotal);
 
         JPanel bawah = new JPanel(new BorderLayout());
@@ -144,7 +146,6 @@ public class customer extends JFrame {
         });
     }
 
-    
     private void muatData() {
         isiTabel(controller.getAll());
     }
@@ -169,7 +170,7 @@ public class customer extends JFrame {
         kolomNama.setText(namaAsli);
         kolomTanggalLahir.setText(String.valueOf(modelTabel.getValueAt(r, 2)));
         kolomNomorHp.setText(hpAsli);
-        kolomTanggalLahir.setEnabled(false); // tanggal lahir tidak bisa diubah
+        kolomTanggalLahir.setEnabled(false);
     }
 
     private void kosongkan() {
@@ -182,19 +183,22 @@ public class customer extends JFrame {
         tabel.clearSelection();
     }
 
-    
+    private void keluar() {
+        new Transaksi().setVisible(true);
+        this.dispose();
+    }
+
     private void cari() {
         String kunci = kolomCari.getText().trim();
         List<customerInterface> hasil = controller.cari(kunci);
         isiTabel(hasil);
         if (kunci.isEmpty()) {
-            info("Kata kunci belum diisi, jadi semua customer ditampilkan.");
+            dialog.info(this, "Kata kunci belum diisi, jadi semua customer ditampilkan.");
         } else if (hasil.isEmpty()) {
-            info("Tidak ada customer dengan kata kunci '" + kunci + "'. Coba nama atau No HP.");
+            dialog.info(this, "Tidak ada customer dengan kata kunci '" + kunci + "'. Coba nama atau No HP.");
         }
     }
 
- 
     private String cekNamaDanHp(String nama, String hp) {
         if (nama.isEmpty()) {
             return "Nama belum diisi. Lengkapi semua kolom.";
@@ -208,7 +212,6 @@ public class customer extends JFrame {
         return null;
     }
 
-  
     private void tambah() {
         String nama = kolomNama.getText().trim();
         String hp = kolomNomorHp.getText().trim();
@@ -227,15 +230,17 @@ public class customer extends JFrame {
             }
         }
         if (salah != null) {
-            galat("Gagal Menyimpan", salah);
+            dialog.warning(this, salah);
             return;
         }
 
         for (customerInterface c : controller.getAll()) {
-            if (c.nama.equalsIgnoreCase(nama) || c.nomorHp.equals(hp)) {
-                galat("Gagal Menambah Customer",
-                        "Customer gagal ditambahkan karena nama atau No HP sudah terdaftar atas nama "
-                        + c.nama + ". Gunakan data lain.");
+            if (c.nomorHp.equals(hp)) {
+                dialog.error(this, "Nomor HP " + hp + " sudah terdaftar atas nama " + c.nama + ". Gunakan nomor HP lain.");
+                return;
+            }
+            if (c.nama.equalsIgnoreCase(nama)) {
+                dialog.error(this, "Nama customer " + c.nama + " sudah terdaftar. Gunakan nama lain.");
                 return;
             }
         }
@@ -244,53 +249,57 @@ public class customer extends JFrame {
             controller.tambah(nama, tanggal, hp);
             muatData();
             kosongkan();
-            sukses("Customer " + nama + " berhasil ditambahkan sebagai member.");
+            dialog.info(this, "Customer " + nama + " berhasil ditambahkan sebagai member.");
         } catch (Exception e) {
-            galat("Gagal Menyimpan", e.getMessage());
+            dialog.error(this, "Gagal menyimpan: " + e.getMessage());
         }
     }
 
-
     private void ubah() {
         if (kodeTerpilih == null) {
-            info("Pilih customer di tabel dulu, lalu ubah datanya.");
+            dialog.warning(this, "Pilih customer di tabel dulu, lalu ubah datanya.");
             return;
         }
         String nama = kolomNama.getText().trim();
         String hp = kolomNomorHp.getText().trim();
         String salah = cekNamaDanHp(nama, hp);
         if (salah != null) {
-            galat("Gagal Menyimpan", salah);
+            dialog.warning(this, salah);
             return;
         }
         if (nama.equals(namaAsli) && hp.equals(hpAsli)) {
-            info("Tidak ada data yang diubah, jadi tidak ada yang disimpan.");
+            dialog.info(this, "Tidak ada data yang diubah, jadi tidak ada yang disimpan.");
             return;
         }
-        try {
+
+        for (customerInterface c : controller.getAll()) {
+            if (!c.kode.equals(kodeTerpilih) && c.nomorHp.equals(hp)) {
+                dialog.error(this, "Nomor HP " + hp + " sudah digunakan oleh customer lain (" + c.nama + ").");
+                return;
+            }
+        }
+
+              try {
             int hasil = controller.ubah(kodeTerpilih, nama, hp);
             if (hasil > 0) {
                 muatData();
                 kosongkan();
-                sukses("Data customer " + nama + " berhasil diubah.");
+                dialog.info(this, "Data customer " + nama + " berhasil diubah.");
             } else {
-                galat("Gagal Mengubah", "Data customer tidak ditemukan atau gagal diubah.");
+                dialog.error(this, "Data customer tidak ditemukan atau gagal diubah.");
             }
-        }catch (Exception e) {
-            galat("Gagal Mengubah", e.getMessage());
+        } catch (Exception e) {
+            dialog.error(this, "Gagal mengubah: " + e.getMessage());
         }
     }
 
-    
     private void hapus() {
         if (kodeTerpilih == null) {
-            info("Pilih customer di tabel dulu, lalu klik Hapus.");
+            dialog.warning(this, "Pilih customer di tabel dulu, lalu klik Hapus.");
             return;
         }
-        int jawab = JOptionPane.showConfirmDialog(this,
-                "Yakin menghapus customer " + namaAsli + "?",
-                "Konfirmasi Hapus", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (jawab != JOptionPane.YES_OPTION) {
+        boolean yakin = dialog.confirm(this, "Yakin menghapus customer " + namaAsli + "?");
+        if (!yakin) {
             return;
         }
         try {
@@ -299,30 +308,17 @@ public class customer extends JFrame {
                 String nama = namaAsli;
                 muatData();
                 kosongkan();
-                sukses("Customer " + nama + " berhasil dihapus.");
+                dialog.info(this, "Customer " + nama + " berhasil dihapus.");
             } else {
-                galat("Gagal Menghapus", "Data customer tidak ditemukan atau gagal dihapus.");
+                dialog.error(this, "Data customer tidak ditemukan atau gagal dihapus.");
             }
         } catch (Exception e) {
-            galat("Gagal Menghapus", e.getMessage());
+            dialog.error(this, "Gagal menghapus: " + e.getMessage());
         }
     }
-
-    // ---------- POPUP ----------
-    private void sukses(String pesan) {
-        JOptionPane.showMessageDialog(this, pesan, "Berhasil", JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    private void info(String pesan) {
-        JOptionPane.showMessageDialog(this, pesan, "Informasi", JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    private void galat(String judul, String pesan) {
-        JOptionPane.showMessageDialog(this, pesan, judul, JOptionPane.ERROR_MESSAGE);
-    }
-
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new customer().setVisible(true));
     }
 }
+
