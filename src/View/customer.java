@@ -67,7 +67,7 @@ public class customer extends JFrame {
         muatData();
     }
 
-    // ---------- TAMPILAN ----------
+   
     private void susunTampilan() {
         JLabel judul = new JLabel("Customer");
         judul.setFont(new Font("SansSerif", Font.BOLD, 30));
@@ -144,7 +144,7 @@ public class customer extends JFrame {
         });
     }
 
-    // ---------- DATA ----------
+    
     private void muatData() {
         isiTabel(controller.getAll());
     }
@@ -182,7 +182,7 @@ public class customer extends JFrame {
         tabel.clearSelection();
     }
 
-    // ---------- CARI ----------
+    
     private void cari() {
         String kunci = kolomCari.getText().trim();
         List<customerInterface> hasil = controller.cari(kunci);
@@ -194,7 +194,7 @@ public class customer extends JFrame {
         }
     }
 
-    // ---------- VALIDASI ----------
+ 
     private String cekNamaDanHp(String nama, String hp) {
         if (nama.isEmpty()) {
             return "Nama belum diisi. Lengkapi semua kolom.";
@@ -208,7 +208,7 @@ public class customer extends JFrame {
         return null;
     }
 
-    // ---------- TAMBAH ----------
+  
     private void tambah() {
         String nama = kolomNama.getText().trim();
         String hp = kolomNomorHp.getText().trim();
@@ -250,7 +250,7 @@ public class customer extends JFrame {
         }
     }
 
-    // ---------- UBAH ----------
+
     private void ubah() {
         if (kodeTerpilih == null) {
             info("Pilih customer di tabel dulu, lalu ubah datanya.");
@@ -284,7 +284,7 @@ public class customer extends JFrame {
         }
     }
 
-    // ---------- HAPUS ----------
+    
     private void hapus() {
         if (kodeTerpilih == null) {
             info("Pilih customer di tabel dulu, lalu klik Hapus.");
@@ -324,7 +324,7 @@ public class customer extends JFrame {
         JOptionPane.showMessageDialog(this, pesan, judul, JOptionPane.ERROR_MESSAGE);
     }
 
-    // Untuk mencoba jendela ini sendirian (klik kanan file -> Run File)
+
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new customer().setVisible(true));
     }
