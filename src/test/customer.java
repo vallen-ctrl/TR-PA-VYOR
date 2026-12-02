@@ -72,7 +72,7 @@ public class customer {
         int halaman = Math.max(1, bacaInt("Halaman (mulai 1): "));
         int offset = (halaman - 1) * limit;
 
-        List<customerInterface> data = customer.getCustomer(limit, offset);
+        List<customerInterface> data = customer.getCustomer();
         if (data.isEmpty()) {
             System.out.println("Data kosong.");
             return;
