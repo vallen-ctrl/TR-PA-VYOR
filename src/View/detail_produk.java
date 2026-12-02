@@ -312,7 +312,7 @@ public class detail_produk extends javax.swing.JFrame {
         TextDayNow.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
         TextDayNow.setText("Senin");
 
-        jLabel2.setText("Nomor (EAN18):");
+        jLabel2.setText("Nomor :");
 
         jLabel3.setText("Nama:");
 
