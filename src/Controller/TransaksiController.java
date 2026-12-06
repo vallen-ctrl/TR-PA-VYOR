@@ -84,6 +84,28 @@ public class TransaksiController {
         return clean.isEmpty() ? BigDecimal.ZERO : new BigDecimal(clean);
     }
 
+    public boolean cekStatusVoucherHariIni(int customerId, LocalDate tanggalCek) {
+        LocalDate hariIni = tanggalCek != null ? tanggalCek : LocalDate.now();
+
+        vouchers voucherModel = new vouchers();
+        vouchersInterface voucherAktif = voucherModel.getVoucherAktifByCustomer(customerId, hariIni);
+        boolean sudahPunyaVoucherAktif = voucherAktif != null
+                && voucherAktif.kode != null
+                && !voucherAktif.kode.isBlank();
+
+        if (sudahPunyaVoucherAktif) {
+            return true; 
+        }
+
+        customerInterface cust = new customers().getCustomerById(customerId);
+        if (cust == null || cust.tanggal_lahir == null) {
+            return false; 
+        }
+
+        voucher validatorVoucher = new voucher();
+        return validatorVoucher.checkIsValidDate(hariIni, cust.tanggal_lahir);
+    }
+
     public BigDecimal hitungDiskonVoucher(BigDecimal subTotal, BigDecimal persenDiskon) {
         if (subTotal == null || subTotal.signum() <= 0 || persenDiskon == null || persenDiskon.signum() <= 0) {
             return BigDecimal.ZERO;
@@ -212,6 +234,10 @@ public class TransaksiController {
         vouchersInterface voucherAktif = voucherModel.getVoucherAktifByCustomer(cust.id, hariIni);
         if (voucherAktif != null && voucherAktif.kode != null && !voucherAktif.kode.isBlank()) {
             return voucherAktif.kode.trim();
+        }
+
+        if (this.cekStatusVoucherHariIni(cust.id, hariIni)) {
+            return voucherAktif != null ? voucherAktif.kode.trim() : "";
         }
 
         String kodeBaru = buatKodeVoucher();
