@@ -64,6 +64,21 @@ public class vouchers extends model {
         return null;
     }
 
+    public boolean sudahKlaimUltah(int customerId, LocalDate dari, LocalDate sampai) {
+        try (ResultSet res = this.select()
+                .where("customer_id = %d AND jenis = 'ulang_tahun' AND berlaku_dari BETWEEN '%s' AND '%s'"
+                        .formatted(customerId, dari, sampai))
+                .setLimit(1)
+                .run()) {
+            if (res == null) {
+                throw new IllegalStateException("Query voucher gagal");
+            }
+            return res.next();
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Gagal cek klaim voucher", ex);
+        }
+    }
+
     public vouchersInterface getVoucherValidByKodeDanCustomer(String kodeVoucher, int customerId, LocalDate tanggalCek) {
         if (kodeVoucher == null || kodeVoucher.isBlank()) {
             return null;

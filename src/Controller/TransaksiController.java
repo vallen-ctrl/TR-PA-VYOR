@@ -87,23 +87,15 @@ public class TransaksiController {
     public boolean cekStatusVoucherHariIni(int customerId, LocalDate tanggalCek) {
         LocalDate hariIni = tanggalCek != null ? tanggalCek : LocalDate.now();
 
-        vouchers voucherModel = new vouchers();
-        vouchersInterface voucherAktif = voucherModel.getVoucherAktifByCustomer(customerId, hariIni);
-        boolean sudahPunyaVoucherAktif = voucherAktif != null
-                && voucherAktif.kode != null
-                && !voucherAktif.kode.isBlank();
-
-        if (sudahPunyaVoucherAktif) {
-            return true; 
-        }
-
         customerInterface cust = new customers().getCustomerById(customerId);
-        if (cust == null || cust.tanggal_lahir == null) {
-            return false; 
+        if (cust == null || cust.tanggal_lahir == null
+                || !new voucher().checkIsValidDate(hariIni, cust.tanggal_lahir)) {
+            return false;
         }
 
-        voucher validatorVoucher = new voucher();
-        return validatorVoucher.checkIsValidDate(hariIni, cust.tanggal_lahir);
+        return !new vouchers().sudahKlaimUltah(customerId,
+                hariIni.withDayOfYear(1),
+                hariIni.withDayOfYear(hariIni.lengthOfYear()));
     }
 
     public BigDecimal hitungDiskonVoucher(BigDecimal subTotal, BigDecimal persenDiskon) {
@@ -236,7 +228,7 @@ public class TransaksiController {
             return voucherAktif.kode.trim();
         }
 
-        if (this.cekStatusVoucherHariIni(cust.id, hariIni)) {
+        if (!this.cekStatusVoucherHariIni(cust.id, hariIni)) {
             return voucherAktif != null ? voucherAktif.kode.trim() : "";
         }
 
